@@ -100,7 +100,12 @@ for c in rows(get("groupMeetingStatistics?displayType=groupAndTeams&" + Q)):
         if key: cur[key] = num(c[1])
 
 os.makedirs(OUT, exist_ok=True)
-for name, data in [("tabelle", table), ("spiele", games), ("torschuetzen", scorers),
+# ---------- Gegner-Scouting (naechste Gegner des Heimteams)
+import scout
+HOME_TEAM = "TV Georgsmarienhütte"
+scouting = scout.scout(HOME_TEAM, games, get("groupPage?" + Q), n_opp=2)
+
+for name, data in [("scouting", scouting), ("tabelle", table), ("spiele", games), ("torschuetzen", scorers),
                    ("siebenmeter", sevens), ("teamstatistik", teamstats)]:
     with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
         f.write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in data) + "\n]\n")

@@ -45,7 +45,7 @@
 <script>
   // Kleiner Ersatz für die Dashboard-Laufzeit: lädt die JSON-Dateien und zeichnet die Seite.
   (function () {
-    const files = ['tabelle', 'spiele', 'torschuetzen', 'siebenmeter', 'teamstatistik'];
+    const files = ['tabelle', 'spiele', 'torschuetzen', 'siebenmeter', 'teamstatistik', 'scouting'];
     const DATA = {}, STATUS = {}, calcs = {}, draws = {}, cache = {};
     files.forEach((f) => STATUS[f] = 'loading');
     window.dash = {

@@ -33,7 +33,21 @@
   .mjb-table td { text-align: right; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
   .mjb-table .l { text-align: left; }
   .mjb-table tr.is-sel td { background: color-mix(in srgb, var(--color-fg) 6%, transparent); font-weight: var(--cds-font-weight-medium); }
-  .mjb-table tbody tr { cursor: pointer; }
+  .mjb-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--cds-gap-sm); }
+  .mjb-tab { font: inherit; text-align: left; color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); cursor: pointer; display: grid; gap: 2px; }
+  .mjb-tab .k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .mjb-tab .v { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-heading); }
+  .mjb-tab.is-on { border-color: var(--color-fg); box-shadow: inset 0 0 0 1px var(--color-fg); }
+  .mjb-tab:focus-visible, .mjb-sort:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .mjb-facts { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-lg); }
+  .mjb-facts .f { display: grid; }
+  .mjb-facts .v { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); }
+  .mjb-facts .k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .mjb-tips { margin: 0; padding-left: 1.2em; line-height: 1.55; max-width: 80ch; }
+  .mjb-scoutbox { display: grid; gap: var(--cds-gap-md); min-width: 0; }
+  .mjb-sort { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+  .mjb-scout td.also { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); white-space: normal; min-width: 12rem; }
+  .mjb-scout td.nm { font-weight: var(--cds-font-weight-medium); }
   .mjb-table tbody tr:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
   .mjb-zone-top td:first-child { box-shadow: inset 3px 0 0 var(--color-ok); }
   .mjb-zone-low td:first-child { box-shadow: inset 3px 0 0 var(--color-bad); }
@@ -85,16 +99,14 @@
   <header class="mjb-head" id="kopf">
     <p class="mjb-eyebrow">HVNB · Regionalliga männliche B-Jugend · Saison 2026/27</p>
     <h1 class="mjb-title">Regionalliga mJB Statistik</h1>
-    <p class="mjb-lead"><b data-draw="leader" class="dash-skeleton">—</b> führt die Tabelle mit <b data-draw="leaderPts" class="dash-skeleton">—</b> Punkten an. Dein Team <b data-draw="selName" class="dash-skeleton">—</b> steht auf Platz <b data-draw="selRankTxt" class="dash-skeleton">—</b> mit <b data-draw="selPtsTxt" class="dash-skeleton">—</b> Punkten.</p>
+    <p class="mjb-lead"><b data-draw="leader" class="dash-skeleton">—</b> führt die Tabelle mit <b data-draw="leaderPts" class="dash-skeleton">—</b> Punkten an. Unser Team <b data-draw="selName" class="dash-skeleton">—</b> steht auf Platz <b data-draw="selRankTxt" class="dash-skeleton">—</b> mit <b data-draw="selPtsTxt" class="dash-skeleton">—</b> Punkten.</p>
     <div class="mjb-controls">
-      <label for="mjb-team">Team im Fokus</label>
-      <select id="mjb-team" class="dash-select" data-draw="teamSel" aria-label="Team im Fokus" data-source="tabelle"></select>
       <button type="button" class="mjb-btn" id="mjb-refresh">Aktualisieren</button>
       <span class="mjb-stand" id="stand-top"></span>
     </div>
   </header>
 
-  <section class="mjb-kpis" id="kennzahlen-team" aria-label="Kennzahlen des gewählten Teams">
+  <section class="mjb-kpis" id="kennzahlen-team" aria-label="Kennzahlen des TV Georgsmarienhütte">
     <div class="mjb-kpi"><span class="mjb-kpi-label">Tabellenplatz</span><span class="mjb-kpi-value dash-skeleton" data-draw="kRank"></span><span class="mjb-kpi-sub" data-draw="kRankSub"></span></div>
     <div class="mjb-kpi"><span class="mjb-kpi-label">Punkte</span><span class="mjb-kpi-value dash-skeleton" data-draw="kPts"></span><span class="mjb-kpi-sub" data-draw="kPtsSub"></span></div>
     <div class="mjb-kpi"><span class="mjb-kpi-label">Tore pro Spiel</span><span class="mjb-kpi-value dash-skeleton" data-draw="kGf"></span><span class="mjb-kpi-sub" data-draw="kGfSub"></span></div>
@@ -103,9 +115,15 @@
     <div class="mjb-kpi"><span class="mjb-kpi-label">Bester Werfer</span><span class="mjb-kpi-value dash-skeleton" data-draw="kTop"></span><span class="mjb-kpi-sub" data-draw="kTopSub"></span></div>
   </section>
 
+  <section class="mjb-sec" id="scouting">
+    <h2>Gegner-Scouting</h2>
+    <p class="mjb-note">Alle Spieler der nächsten zwei Gegner des TV Georgsmarienhütte mit ihren Werten aus der Regionalliga männliche B-Jugend. Auf eine Spaltenüberschrift tippen, um zu sortieren.</p>
+    <div class="mjb-scoutbox" data-draw="scout" data-source="scouting"></div>
+  </section>
+
   <section class="mjb-sec" id="tabelle">
     <h2>Tabelle</h2>
-    <p class="mjb-note">Grün markiert Platz 1, rot den letzten Platz. Form = die letzten fünf Spiele (S Sieg, U Unentschieden, N Niederlage), das jüngste rechts. Zeile antippen, um das Team in den Fokus zu nehmen.</p>
+    <p class="mjb-note">Grün markiert Platz 1, rot den letzten Platz. Form = die letzten fünf Spiele (S Sieg, U Unentschieden, N Niederlage), das jüngste rechts.</p>
     <div class="mjb-tablewrap">
       <table class="mjb-table" data-source="tabelle" data-row-key="team">
         <thead><tr>
@@ -123,7 +141,7 @@
     <section class="mjb-sec" id="verlauf">
       <h2>Tabellenverlauf nach Spieltagen</h2>
       <p class="mjb-note">Platz nach jedem Spielwochenende. Teams mit Nachholspielen stehen zwischendurch oft schlechter, als sie sind.</p>
-      <div class="mjb-legend"><span><i data-draw="legSel"></i><span data-draw="legSelName">Team im Fokus</span></span><span><i style="background: var(--cds-chart-muted)"></i>übrige Teams</span></div>
+      <div class="mjb-legend"><span><i data-draw="legSel"></i><span data-draw="legSelName">TV Georgsmarienhütte</span></span><span><i style="background: var(--cds-chart-muted)"></i>übrige Teams</span></div>
       <div class="mjb-chart" data-draw="chartVerlauf" data-source="verlauf"></div>
     </section>
 
@@ -148,7 +166,7 @@
 
     <section class="mjb-sec" id="torschuetzen">
       <h2>Torschützen der Liga</h2>
-      <p class="mjb-note">Die zwölf besten Werfer. Spieler des Teams im Fokus sind farbig.</p>
+      <p class="mjb-note">Die zwölf besten Werfer. Spieler des TV Georgsmarienhütte sind farbig.</p>
       <div class="mjb-chart" data-draw="chartScorers" data-source="torschuetzen"></div>
     </section>
 
@@ -200,7 +218,6 @@
 <script>
   // ---------- Gemeinsame Helfer
   window.MJB = window.MJB || { team: 'TV Georgsmarienhütte' };
-  try { const t = localStorage.getItem('mjb-team'); if (t) window.MJB.team = t; } catch (e) {}
   const SHORT = {
     'mJSG Buxtehude/ Beckdorf': 'Buxtehude/Beckdorf', 'TV Georgsmarienhütte': 'Georgsmarienhütte', 'TvdH Oldenburg': 'Oldenburg',
     'TSV Anderten': 'Anderten', 'Northeimer HC': 'Northeim', 'TuS Vinnhorst': 'Vinnhorst', 'HC Bremen II': 'Bremen II',
@@ -212,10 +229,9 @@
   window.MJB.pct = (v) => (v == null || isNaN(v)) ? '—' : d3.format('.1f')(v).replace('.', ',') + ' %';
   window.MJB.date = (iso) => iso ? d3.utcFormat('%d.%m.%Y')(d3.utcParse('%Y-%m-%d')(iso)) : 'Termin offen';
   window.MJB.dateShort = (iso) => iso ? d3.utcFormat('%d.%m.')(d3.utcParse('%Y-%m-%d')(iso)) : 'offen';
-  window.MJB.DRAWS = ['leader','leaderPts','selName','selName2','selName3','selRankTxt','selPtsTxt','teamSel','kRank','kRankSub','kPts','kPtsSub','kGf','kGfSub','kGa','kGaSub','k7m','k7mSub','kTop','kTopSub','tableBody','legSelName','legSel','chartVerlauf','chartScatter','chartResults','nextGames','compare','chartScorers','teamScorers','fairplay'];
+  window.MJB.DRAWS = ['leader','leaderPts','selName','selName2','selName3','selRankTxt','selPtsTxt','teamSel','kRank','kRankSub','kPts','kPtsSub','kGf','kGfSub','kGa','kGaSub','k7m','k7mSub','kTop','kTopSub','tableBody','legSelName','legSel','chartVerlauf','chartScatter','chartResults','nextGames','compare','scout','chartScorers','teamScorers','fairplay'];
   window.MJB.select = (team) => {
     window.MJB.team = team;
-    try { localStorage.setItem('mjb-team', team); } catch (e) {}
     window.MJB.DRAWS.forEach((n) => dash.draw(n));
   };
   // ein Wert-Element mit Herkunfts-Markierung
@@ -386,7 +402,6 @@
     tb.replaceChildren(...t.data.map((r) => {
       const tr = document.createElement('tr');
       tr.dataset.key = M2.enc(r.team);
-      tr.tabIndex = 0;
       if (r.team === M2.team) tr.classList.add('is-sel');
       if (r.rank === 1) tr.classList.add('mjb-zone-top');
       if (r.rank === n) tr.classList.add('mjb-zone-low');
@@ -395,8 +410,6 @@
       const fr = f.status === 'ok' ? f.data.find((x) => x.team === r.team) : null;
       (fr && fr.form ? fr.form.split(' ') : []).forEach((c) => { const i = document.createElement('i'); i.className = c; i.textContent = c; wrap.appendChild(i); });
       fc.appendChild(wrap); tr.appendChild(fc);
-      tr.onclick = () => M2.select(r.team);
-      tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); M2.select(r.team); } };
       return tr;
     }));
   });
@@ -461,6 +474,101 @@
       const ha = document.createElement('span'); ha.className = 'ha'; ha.textContent = home ? 'Heim' : 'Auswärts';
       li.append(d, o, ha); return li;
     }));
+  });
+</script>
+
+<script>
+  // ---------- Gegner-Scouting (nächste Gegner des TV Georgsmarienhütte)
+  const MS = window.MJB;
+  MS.scoutIdx = 0; MS.scoutSort = { key: 'goals', dir: -1 };
+  const e_ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const COLS = [
+    ['nr', 'Nr.', 'l', (p) => p.nr],
+    ['name', 'Spieler', 'l', (p) => p.name],
+    ['games', 'Spiele', '', (p) => p.games],
+    ['goals', 'Tore', '', (p) => p.goals],
+    ['perGame', '∅ Tore', '', (p) => MS.num1(p.perGame)],
+    ['sevenGoals', '7m Tore', '', (p) => p.sevenAttempts ? `${p.sevenGoals}/${p.sevenAttempts}` : '–'],
+    ['sevenMissed', '7m verworfen', '', (p) => p.sevenMissed || '–'],
+    ['suspensions', '2 Min.', '', (p) => p.suspensions || '–'],
+    ['yellow', 'Gelb', '', (p) => p.yellow || '–'],
+    ['red', 'Rot', '', (p) => p.red || '–'],
+    ['alsoPlays', 'Auch im Einsatz bei', 'l', null]
+  ];
+
+  dash.draw('scout', (box) => {
+    const r = dash.data('scouting');
+    if (r.status === 'loading') return;
+    if (r.status !== 'ok') { box.replaceChildren(e_('p', 'mjb-note', 'Die Scouting-Daten konnten nicht geladen werden.')); return; }
+    if (!r.data.length) { box.replaceChildren(e_('p', 'mjb-note', 'Keine anstehenden Spiele.')); return; }
+    if (MS.scoutIdx >= r.data.length) MS.scoutIdx = 0;
+    const o = r.data[MS.scoutIdx];
+
+    // Gegner-Auswahl
+    const tabs = e_('div', 'mjb-tabs'); tabs.setAttribute('role', 'tablist');
+    r.data.forEach((x, i) => {
+      const b = e_('button', 'mjb-tab' + (i === MS.scoutIdx ? ' is-on' : ''));
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === MS.scoutIdx));
+      b.append(e_('span', 'k', i === 0 ? 'Nächster Gegner' : 'Danach'), e_('span', 'v', x.team), e_('span', 'k', `${MS.date(x.date)}${x.time ? ', ' + x.time + ' Uhr' : ''} · ${x.homeGame ? 'Heimspiel' : 'Auswärtsspiel'}`));
+      b.onclick = () => { MS.scoutIdx = i; dash.draw('scout'); };
+      tabs.append(b);
+    });
+
+    // Kurzprofil
+    const sum = (k) => o.players.reduce((s, p) => s + (p[k] || 0), 0);
+    const g7 = sum('sevenGoals'), a7 = sum('sevenAttempts');
+    const facts = e_('div', 'mjb-facts');
+    [['Eingesetzte Spieler', o.playersUsed], ['Ausgewertete Spiele', o.gamesAnalysed], ['Tore', sum('goals')],
+     ['7m Tore', a7 ? `${g7}/${a7}` : '–'], ['7m verworfen', a7 - g7], ['Zeitstrafen', sum('suspensions')], ['Gelbe Karten', sum('yellow')]]
+      .forEach(([k, v]) => { const d = e_('div', 'f'); d.append(e_('span', 'v', String(v)), e_('span', 'k', k)); facts.append(d); });
+
+    // Hinweise für die Taktik
+    const ps = o.players;
+    const top = [...ps].sort((a, b) => b.goals - a.goals).slice(0, 2);
+    const shooter = [...ps].filter((p) => p.sevenAttempts > 0).sort((a, b) => b.sevenAttempts - a.sevenAttempts)[0];
+    const hot = [...ps].filter((p) => p.games >= 2).sort((a, b) => b.perGame - a.perGame)[0];
+    const tips = e_('ul', 'mjb-tips');
+    if (top.length) tips.append(e_('li', null, `Gefährlichste Werfer: ${top.map((p) => `#${p.nr} ${p.name} (${p.goals} Tore)`).join(' und ')}.`));
+    if (hot && !top.includes(hot)) tips.append(e_('li', null, `Höchster Schnitt: #${hot.nr} ${hot.name} mit ${MS.num1(hot.perGame)} Toren pro Spiel.`));
+    if (shooter) tips.append(e_('li', null, `7-Meter-Schütze: meist #${shooter.nr} ${shooter.name} (${shooter.sevenGoals} von ${shooter.sevenAttempts} verwandelt).`));
+    const extra = ps.filter((p) => p.alsoPlays.length);
+    if (extra.length) tips.append(e_('li', null, `${extra.length} Spieler laufen zusätzlich in einer anderen Mannschaft des Vereins auf.`));
+
+    // Spielertabelle (sortierbar)
+    const k = MS.scoutSort.key, dir = MS.scoutSort.dir;
+    const rows = [...ps].sort((a, b) => {
+      const va = k === 'alsoPlays' ? a.alsoPlays.length : a[k], vb = k === 'alsoPlays' ? b.alsoPlays.length : b[k];
+      if (k === 'nr') return dir * (parseInt(va) - parseInt(vb));
+      if (typeof va === 'string') return dir * va.localeCompare(vb);
+      return dir * (va - vb) || b.goals - a.goals;
+    });
+    const wrap = e_('div', 'mjb-tablewrap'), table = e_('table', 'mjb-table mjb-scout'), thead = e_('thead'), hr = e_('tr'), tb = e_('tbody');
+    COLS.forEach(([key, label, cls]) => {
+      const th = e_('th', cls); const btn = e_('button', 'mjb-sort', label + (key === k ? (dir < 0 ? ' ▼' : ' ▲') : ''));
+      btn.type = 'button';
+      th.setAttribute('aria-sort', key === k ? (dir < 0 ? 'descending' : 'ascending') : 'none');
+      btn.onclick = () => { MS.scoutSort = { key, dir: key === k ? -dir : (key === 'name' || key === 'nr' ? 1 : -1) }; dash.draw('scout'); };
+      th.append(btn); hr.append(th);
+    });
+    thead.append(hr);
+    rows.forEach((p) => {
+      const tr = e_('tr');
+      COLS.forEach(([key, , cls, f]) => {
+        const td = e_('td', cls);
+        if (key === 'alsoPlays') {
+          td.className = 'l also';
+          if (!p.alsoPlays.length) td.textContent = '–';
+          else p.alsoPlays.forEach((a) => { const d = e_('div', null, `${a.team}: ${a.games} Sp., ${a.goals} Tore`); td.append(d); });
+        } else td.textContent = f(p);
+        if (key === 'name') td.classList.add('nm');
+        tr.append(td);
+      });
+      tb.append(tr);
+    });
+    table.append(thead, tb); wrap.append(table);
+
+    box.replaceChildren(tabs, facts, tips, wrap,
+      e_('p', 'mjb-note', `Grundlage: alle ${o.gamesAnalysed} Spielberichte von ${o.team} in der Regionalliga männliche B-Jugend. „Spiele“ zählt jeden Spielberichtsbogen, auf dem der Spieler stand. „Auch im Einsatz bei“ zeigt weitere Mannschaften desselben Vereins in dieser Saison und fließt nicht in die Statistik ein. Namen sind gekürzt.`));
   });
 </script>
 
@@ -656,8 +764,7 @@
       .attr('text-anchor', (v) => x(v.toreSchnitt) > W - 90 ? 'end' : x(v.toreSchnitt) < m.l + 60 ? 'start' : 'middle').text((v) => M3.short(v.team));
     g.append('circle').attr('r', 14).attr('fill', 'transparent').style('cursor', 'pointer')
       .on('mousemove touchstart', (ev, v) => tip.show(ev, [v.team, `${M3.num1(v.toreSchnitt)} Tore, ${M3.num1(v.gegentoreSchnitt)} Gegentore pro Spiel`]))
-      .on('mouseleave touchend', () => tip.hide())
-      .on('click', (ev, v) => M3.select(v.team));
+      .on('mouseleave touchend', () => tip.hide());
   });
 
   // Ergebnisse des Teams
