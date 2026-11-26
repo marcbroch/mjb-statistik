@@ -68,16 +68,25 @@
       }
     };
     const redrawAll = () => Object.keys(draws).forEach((n) => dash.draw(n));
-    window.addEventListener('DOMContentLoaded', () => {
-      redrawAll();
-      files.forEach((f) => fetch('data/' + f + '.json', { cache: 'no-cache' })
+    const setStand = (txt) => { const a = document.getElementById('stand'), b = document.getElementById('stand-top'); if (a) a.textContent = txt; if (b) b.textContent = 'Stand: ' + txt; };
+    // lädt alle Daten (mit Umgehung des Browser-Caches) und zeichnet die Seite neu
+    const loadAll = () => {
+      const bust = '?t=' + Date.now();
+      const jobs = files.map((f) => fetch('data/' + f + '.json' + bust, { cache: 'no-store' })
         .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then((d) => { DATA[f] = d; STATUS[f] = 'ok'; })
-        .catch(() => { STATUS[f] = 'error'; })
-        .finally(() => { for (const k in cache) delete cache[k]; redrawAll(); }));
-      fetch('data/stand.json', { cache: 'no-cache' }).then((r) => r.json()).then((s) => {
-        const el = document.getElementById('stand'); if (el) el.textContent = s.updated;
-      }).catch(() => {});
+        .catch(() => { if (STATUS[f] !== 'ok') STATUS[f] = 'error'; }));
+      jobs.push(fetch('data/stand.json' + bust, { cache: 'no-store' }).then((r) => r.json()).then((s) => setStand(s.updated)).catch(() => {}));
+      return Promise.all(jobs).then(() => { for (const k in cache) delete cache[k]; redrawAll(); });
+    };
+    window.siteRefresh = (btn) => {
+      const label = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Wird geladen …';
+      loadAll().then(() => { btn.textContent = 'Aktualisiert ✓'; setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1800); });
+    };
+    window.addEventListener('DOMContentLoaded', () => {
+      redrawAll();
+      loadAll();
       let w = window.innerWidth, t;
       window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (window.innerWidth !== w) { w = window.innerWidth; redrawAll(); } }, 150); });
     });
@@ -131,6 +140,35 @@
   .mjb-next .d { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
   .mjb-next .o { min-width: 0; overflow-wrap: anywhere; }
   .mjb-next .ha { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .mjb-btn { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .mjb-btn:hover { border-color: var(--color-fg-muted); }
+  .mjb-btn:disabled { opacity: .6; cursor: progress; }
+  .mjb-stand { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .mjb-next li.is-sel { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+  .mjb-opp { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-fg-muted); text-underline-offset: 3px; }
+  .mjb-opp:hover { text-decoration-color: currentColor; }
+  .mjb-opp:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .mjb-cmp { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-lg); min-width: 0; scroll-margin-top: 16px; grid-template-columns: minmax(0, 1fr); }
+  .mjb-cmp > * { min-width: 0; }
+  .mjb-cmp h3 { margin: 0; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); text-wrap: balance; }
+  .mjb-cmp h4 { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .05em; }
+  .mjb-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--cds-gap-sm); align-items: center; }
+  .mjb-vs .a { text-align: right; } .mjb-vs .b { text-align: left; }
+  .mjb-vs .tn { font-weight: var(--cds-font-weight-medium); overflow-wrap: anywhere; }
+  .mjb-vs .mid { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-align: center; }
+  .mjb-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1fr); gap: var(--cds-gap-sm); align-items: center; padding: 3px 0; }
+  .mjb-mrow .lab { text-align: center; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.2; }
+  .mjb-mrow .side { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .mjb-mrow .side.a { flex-direction: row-reverse; }
+  .mjb-mrow .bar { height: 8px; border-radius: 4px; background: var(--cds-chart-muted); flex: 0 0 auto; }
+  .mjb-mrow .val { flex: 0 0 auto; }
+  .mjb-mrow .win .bar { background: var(--color-ok); }
+  .mjb-mrow .win .val { font-weight: var(--cds-font-weight-medium); }
+  .mjb-res { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mjb-res.S { color: var(--color-ok); } .mjb-res.N { color: var(--color-bad); } .mjb-res.U { color: var(--color-warn); }
+  .mjb-cmp .mjb-table td, .mjb-cmp .mjb-table th { padding-left: 6px; padding-right: 6px; }
+  .mjb-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--cds-gap-md); }
+  .mjb-two ol { margin: 0; padding-left: 1.2em; line-height: 1.6; }
   .mjb details { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
   .mjb summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
   .mjb details ol, .mjb details ul { line-height: 1.55; max-width: 72ch; padding-left: 1.3em; }
@@ -146,6 +184,8 @@
     <div class="mjb-controls">
       <label for="mjb-team">Team im Fokus</label>
       <select id="mjb-team" class="dash-select" data-draw="teamSel" aria-label="Team im Fokus" data-source="tabelle"></select>
+      <button type="button" class="mjb-btn" id="mjb-refresh">Aktualisieren</button>
+      <span class="mjb-stand" id="stand-top"></span>
     </div>
   </header>
 
@@ -196,7 +236,9 @@
 
     <section class="mjb-sec" id="naechste-spiele">
       <h2>Nächste Spiele</h2>
+      <p class="mjb-note">Gegner antippen für den direkten Vergleich.</p>
       <ul class="mjb-next" data-draw="nextGames"></ul>
+      <div class="mjb-cmp" id="direkter-vergleich" data-draw="compare" data-source="tabelle kennzahlen spiele torschuetzen form"></div>
     </section>
 
     <section class="mjb-sec" id="torschuetzen">
@@ -265,7 +307,7 @@
   window.MJB.pct = (v) => (v == null || isNaN(v)) ? '—' : d3.format('.1f')(v).replace('.', ',') + ' %';
   window.MJB.date = (iso) => iso ? d3.utcFormat('%d.%m.%Y')(d3.utcParse('%Y-%m-%d')(iso)) : 'Termin offen';
   window.MJB.dateShort = (iso) => iso ? d3.utcFormat('%d.%m.')(d3.utcParse('%Y-%m-%d')(iso)) : 'offen';
-  window.MJB.DRAWS = ['leader','leaderPts','selName','selName2','selName3','selRankTxt','selPtsTxt','teamSel','kRank','kRankSub','kPts','kPtsSub','kGf','kGfSub','kGa','kGaSub','k7m','k7mSub','kTop','kTopSub','tableBody','legSelName','legSel','chartVerlauf','chartScatter','chartResults','nextGames','chartScorers','teamScorers','fairplay'];
+  window.MJB.DRAWS = ['leader','leaderPts','selName','selName2','selName3','selRankTxt','selPtsTxt','teamSel','kRank','kRankSub','kPts','kPtsSub','kGf','kGfSub','kGa','kGaSub','k7m','k7mSub','kTop','kTopSub','tableBody','legSelName','legSel','chartVerlauf','chartScatter','chartResults','nextGames','compare','chartScorers','teamScorers','fairplay'];
   window.MJB.select = (team) => {
     window.MJB.team = team;
     try { localStorage.setItem('mjb-team', team); } catch (e) {}
@@ -493,16 +535,147 @@
     const up = r.data.filter((g) => !g.played && (g.home === M2.team || g.away === M2.team))
       .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).slice(0, 5);
     if (!up.length) return msg('Keine offenen Spiele mehr.');
+    const opps = up.map((g) => g.home === M2.team ? g.away : g.home);
+    if (!M2.opp || M2.opp === M2.team) M2.opp = opps[0];
     ul.replaceChildren(...up.map((g) => {
       const li = document.createElement('li');
       li.dataset.source = 'spiele'; li.dataset.where = 'no=' + g.no;
       const home = g.home === M2.team;
       const d = document.createElement('span'); d.className = 'd'; d.textContent = M2.date(g.date) + (g.time ? ' · ' + g.time : '');
-      const o = document.createElement('span'); o.className = 'o'; o.textContent = (home ? 'gegen ' : 'bei ') + (home ? g.away : g.home);
+      const opp = home ? g.away : g.home;
+      if (opp === M2.opp) li.classList.add('is-sel');
+      const o = document.createElement('span'); o.className = 'o';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mjb-opp'; btn.textContent = opp;
+      btn.setAttribute('aria-controls', 'direkter-vergleich');
+      btn.onclick = () => {
+        M2.opp = opp; dash.draw('nextGames'); dash.draw('compare');
+        const c = document.getElementById('direkter-vergleich');
+        if (c && c.getBoundingClientRect().top > window.innerHeight - 80) c.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      };
+      o.append(document.createTextNode(home ? 'gegen ' : 'bei '), btn);
       const ha = document.createElement('span'); ha.className = 'ha'; ha.textContent = home ? 'Heim' : 'Auswärts';
       li.append(d, o, ha); return li;
     }));
   });
+</script>
+
+<script>
+  // ---------- Direkter Vergleich
+  const MV = window.MJB;
+  const el_ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const resultOf = (g, team) => {
+    const own = g.home === team ? g.homeGoals : g.awayGoals, opp = g.home === team ? g.awayGoals : g.homeGoals;
+    return { own, opp, r: own > opp ? 'S' : own === opp ? 'U' : 'N', home: g.home === team };
+  };
+  const resSpan = (x) => el_('span', 'mjb-res ' + x.r, `${x.own}:${x.opp} ${x.home ? '(H)' : '(A)'}`);
+
+  dash.draw('compare', (box) => {
+    const t = dash.data('tabelle'), k = dash.data('kennzahlen'), sp = dash.data('spiele'), ts = dash.data('torschuetzen'), fm = dash.data('form');
+    if ([t, sp].some((x) => x.status === 'loading')) return;
+    if (t.status !== 'ok' || sp.status !== 'ok') { box.replaceChildren(el_('p', 'mjb-note', 'Der direkte Vergleich konnte nicht geladen werden.')); return; }
+    const A = MV.team, B = MV.opp;
+    if (!B || B === A) { box.replaceChildren(el_('p', 'mjb-note', 'Wähle oben einen Gegner aus.')); return; }
+    const ta = t.data.find((x) => x.team === A), tb = t.data.find((x) => x.team === B);
+    const ka = k.status === 'ok' && k.data ? k.data.find((x) => x.team === A) : null, kb = k.status === 'ok' && k.data ? k.data.find((x) => x.team === B) : null;
+    if (!ta || !tb) { box.replaceChildren(el_('p', 'mjb-note', 'Für dieses Team gibt es keine Tabellendaten.')); return; }
+    const parts = [];
+
+    const next = sp.data.filter((g) => !g.played && [g.home, g.away].includes(A) && [g.home, g.away].includes(B)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))[0];
+    const head = el_('div', 'mjb-vs');
+    head.append(el_('span', 'tn a', A), el_('span', 'mid', 'vs.'), el_('span', 'tn b', B));
+    parts.push(el_('h3', null, 'Direkter Vergleich'), head);
+    if (next) parts.push(el_('p', 'mjb-note', `Nächstes Duell: ${MV.date(next.date)}${next.time ? ', ' + next.time + ' Uhr' : ''}, ${next.home === A ? 'Heimspiel' : 'Auswärtsspiel'} für ${MV.short(A)}`));
+
+    const fmt = (v, d) => v == null || isNaN(v) ? '—' : d3.format('.' + d + 'f')(v).replace('.', ',');
+    const n = t.data.length;
+    const metrics = [
+      ['Tabellenplatz', ta.rank, tb.rank, (v) => v + '.', 'low', (v) => (n + 1 - v) / n],
+      ['Punkte pro Spiel', ta.pts / ta.games, tb.pts / tb.games, (v) => fmt(v, 2), 'high'],
+      ['Siege', ta.w, tb.w, (v) => String(v), 'high'],
+      ['Tore pro Spiel', ka && ka.toreSchnitt, kb && kb.toreSchnitt, (v) => fmt(v, 1), 'high'],
+      ['Gegentore pro Spiel', ka && ka.gegentoreSchnitt, kb && kb.gegentoreSchnitt, (v) => fmt(v, 1), 'low'],
+      ['Tordifferenz pro Spiel', ta.diff / ta.games, tb.diff / tb.games, (v) => (v > 0 ? '+' : '') + fmt(v, 1), 'high'],
+      ['7-Meter-Quote', ka && ka.siebenQuote, kb && kb.siebenQuote, (v) => fmt(v, 1) + ' %', 'high'],
+      ['2 Min. pro Spiel', ka && ka.strafenSchnitt, kb && kb.strafenSchnitt, (v) => fmt(v, 1), 'low']
+    ];
+    const mWrap = el_('div');
+    let winsA = 0, winsB = 0;
+    metrics.forEach(([lab, va, vb, f, better, share]) => {
+      if (va == null || vb == null || isNaN(va) || isNaN(vb)) return;
+      const row = el_('div', 'mjb-mrow');
+      const maxAbs = Math.max(Math.abs(va), Math.abs(vb)) || 1;
+      const aWin = better === 'high' ? va > vb : va < vb, bWin = better === 'high' ? vb > va : vb < va;
+      if (aWin) winsA++; if (bWin) winsB++;
+      const side = (v, cls, win) => {
+        const s = el_('div', 'side ' + cls + (win ? ' win' : ''));
+        const bar = el_('span', 'bar'); bar.style.width = ((share ? share(v) : Math.abs(v) / maxAbs) * 55) + '%';
+        s.append(bar, el_('span', 'val', f(v)));
+        return s;
+      };
+      row.append(side(va, 'a', aWin), el_('span', 'lab', lab), side(vb, 'b', bWin));
+      mWrap.append(row);
+    });
+    const tot = winsA + winsB;
+    const summary = winsA > winsB ? `${MV.short(A)} liegt in ${winsA} von ${tot} Werten vorn.` : winsB > winsA ? `${MV.short(B)} liegt in ${winsB} von ${tot} Werten vorn.` : 'Beide Teams liegen gleichauf.';
+    parts.push(el_('p', 'mjb-note', summary + ' Der bessere Wert ist jeweils grün.'), mWrap);
+
+    if (fm.status === 'ok' && fm.data) {
+      const fr = el_('div', 'mjb-vs');
+      const dots = (team, cls) => { const w = el_('span', cls); const f = fm.data.find((x) => x.team === team); const inner = el_('span', 'mjb-form'); (f && f.form ? f.form.split(' ') : []).forEach((c) => inner.append(el_('i', c, c))); w.append(inner); return w; };
+      fr.append(dots(A, 'a'), el_('span', 'mid', 'Form'), dots(B, 'b'));
+      parts.push(fr);
+    }
+
+    const h2h = sp.data.filter((g) => g.played && [g.home, g.away].includes(A) && [g.home, g.away].includes(B));
+    const dSec = el_('div'); dSec.append(el_('h4', null, 'Duelle in dieser Saison'));
+    if (!h2h.length) dSec.append(el_('p', 'mjb-note', 'Die beiden Teams haben in dieser Saison noch nicht gegeneinander gespielt.'));
+    else h2h.forEach((g) => { const p = el_('p', null); p.style.margin = '0'; p.append(el_('span', 'mjb-note', MV.date(g.date) + ': '), document.createTextNode(`${g.home} – ${g.away} `), el_('b', null, `${g.homeGoals}:${g.awayGoals}`)); dSec.append(p); });
+    parts.push(dSec);
+
+    const oppMap = (team) => { const m = new Map(); sp.data.filter((g) => g.played && (g.home === team || g.away === team)).forEach((g) => { const o = g.home === team ? g.away : g.home; if (o === A || o === B) return; if (!m.has(o)) m.set(o, []); m.get(o).push(resultOf(g, team)); }); return m; };
+    const ma = oppMap(A), mb = oppMap(B);
+    const rk = (x) => (t.data.find((r) => r.team === x) || {}).rank || 99;
+    const common = [...ma.keys()].filter((o) => mb.has(o)).sort((x, y) => rk(x) - rk(y));
+    const cSec = el_('div'); cSec.append(el_('h4', null, 'Gemeinsame Gegner'));
+    if (!common.length) cSec.append(el_('p', 'mjb-note', 'Noch keine gemeinsamen Gegner.'));
+    else {
+      const score = (arr) => arr.reduce((s, x) => s + (x.r === 'S' ? 2 : x.r === 'U' ? 1 : 0), 0);
+      const diff = (arr) => arr.reduce((s, x) => s + x.own - x.opp, 0);
+      let pa = 0, pb = 0, da = 0, db = 0;
+      const wrap = el_('div', 'mjb-tablewrap'), table = el_('table', 'mjb-table'), thead = el_('thead'), tr0 = el_('tr'), tbody = el_('tbody');
+      tr0.append(el_('th', 'l', 'Gegner'), el_('th', 'l', MV.short(A)), el_('th', 'l', MV.short(B))); thead.append(tr0);
+      common.forEach((o) => {
+        const ra = ma.get(o), rb = mb.get(o); pa += score(ra); pb += score(rb); da += diff(ra); db += diff(rb);
+        const tr = el_('tr'), c2 = el_('td', 'l'), c3 = el_('td', 'l');
+        ra.forEach((x, i) => { if (i) c2.append(document.createTextNode(', ')); c2.append(resSpan(x)); });
+        rb.forEach((x, i) => { if (i) c3.append(document.createTextNode(', ')); c3.append(resSpan(x)); });
+        tr.append(el_('td', 'l', MV.short(o)), c2, c3); tbody.append(tr);
+      });
+      table.append(thead, tbody); wrap.append(table);
+      const sd = (v) => (v > 0 ? '+' : '') + v;
+      cSec.append(wrap, el_('p', 'mjb-note', `Gegen diese ${common.length} gemeinsamen Gegner: ${MV.short(A)} ${pa} Punkte (Tordifferenz ${sd(da)}), ${MV.short(B)} ${pb} Punkte (${sd(db)}).`));
+    }
+    parts.push(cSec);
+
+    if (ts.status === 'ok') {
+      const two = el_('div', 'mjb-two');
+      [A, B].forEach((team) => {
+        const col = el_('div'); col.append(el_('h4', null, 'Top-Werfer ' + MV.short(team)));
+        const top = ts.data.filter((p) => p.team === team).sort((a, b) => b.goals - a.goals).slice(0, 3);
+        if (!top.length) col.append(el_('p', 'mjb-note', 'Keine Daten'));
+        else { const ol = el_('ol'); top.forEach((p) => ol.append(el_('li', null, `${p.name}, ${p.goals} Tore`))); col.append(ol); }
+        two.append(col);
+      });
+      parts.push(two);
+    }
+    box.replaceChildren(...parts);
+  });
+
+  // Aktualisieren-Knopf: lädt die neuesten veröffentlichten Daten
+  document.querySelectorAll('#mjb-refresh').forEach((b) => b.addEventListener('click', () => {
+    if (window.siteRefresh) window.siteRefresh(b);
+    else ['tabelle', 'spiele', 'torschuetzen', 'siebenmeter', 'teamstatistik'].forEach((id) => dash.refresh(id));
+  }));
 </script>
 
 <script>

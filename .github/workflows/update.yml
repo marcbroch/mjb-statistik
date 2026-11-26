@@ -2,7 +2,7 @@ name: Daten aktualisieren und Website veröffentlichen
 
 on:
   schedule:
-    - cron: "17 20 * * 0"   # jeden Sonntag 20:17 UTC (21:17 Winterzeit / 22:17 Sommerzeit)
+    - cron: "17 12-22/2 * * 6,0"   # Sa + So alle 2 Stunden von 13:17 bis 23:17 (Winterzeit)
     - cron: "17 10 * * 1"   # Montag 10:17 UTC als Nachzügler für spät eingetragene Ergebnisse
   workflow_dispatch:         # manuell starten über den Tab "Actions"
   push:

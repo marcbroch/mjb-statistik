@@ -68,16 +68,25 @@
       }
     };
     const redrawAll = () => Object.keys(draws).forEach((n) => dash.draw(n));
-    window.addEventListener('DOMContentLoaded', () => {
-      redrawAll();
-      files.forEach((f) => fetch('data/' + f + '.json', { cache: 'no-cache' })
+    const setStand = (txt) => { const a = document.getElementById('stand'), b = document.getElementById('stand-top'); if (a) a.textContent = txt; if (b) b.textContent = 'Stand: ' + txt; };
+    // lädt alle Daten (mit Umgehung des Browser-Caches) und zeichnet die Seite neu
+    const loadAll = () => {
+      const bust = '?t=' + Date.now();
+      const jobs = files.map((f) => fetch('data/' + f + '.json' + bust, { cache: 'no-store' })
         .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then((d) => { DATA[f] = d; STATUS[f] = 'ok'; })
-        .catch(() => { STATUS[f] = 'error'; })
-        .finally(() => { for (const k in cache) delete cache[k]; redrawAll(); }));
-      fetch('data/stand.json', { cache: 'no-cache' }).then((r) => r.json()).then((s) => {
-        const el = document.getElementById('stand'); if (el) el.textContent = s.updated;
-      }).catch(() => {});
+        .catch(() => { if (STATUS[f] !== 'ok') STATUS[f] = 'error'; }));
+      jobs.push(fetch('data/stand.json' + bust, { cache: 'no-store' }).then((r) => r.json()).then((s) => setStand(s.updated)).catch(() => {}));
+      return Promise.all(jobs).then(() => { for (const k in cache) delete cache[k]; redrawAll(); });
+    };
+    window.siteRefresh = (btn) => {
+      const label = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Wird geladen …';
+      loadAll().then(() => { btn.textContent = 'Aktualisiert ✓'; setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1800); });
+    };
+    window.addEventListener('DOMContentLoaded', () => {
+      redrawAll();
+      loadAll();
       let w = window.innerWidth, t;
       window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (window.innerWidth !== w) { w = window.innerWidth; redrawAll(); } }, 150); });
     });
