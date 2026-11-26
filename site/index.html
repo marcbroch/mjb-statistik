@@ -139,6 +139,11 @@
   .hn-cap { font-size: 12px; color: var(--hero-muted); text-align: center; }
   .hn-link { color: var(--hero-fg); font-weight: 600; font-size: 13px; text-decoration: none; justify-self: start; border-bottom: 1px solid var(--hero-muted); }
   .hn-link:hover { border-color: var(--hero-fg); }
+  .hn-res { font-weight: 700; letter-spacing: .06em; padding: 2px 10px; border-radius: 99px; color: #fff; }
+  .hn-res.S { background: var(--color-ok); } .hn-res.N { background: var(--color-bad); } .hn-res.U { background: var(--color-warn); }
+  .hn-team.me { color: var(--ball); }
+  @media (max-width: 420px) { .hn-team { font-size: 14px; } }
+  .hn-form { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--hero-muted); }
 
   /* Wahrscheinlichkeitsbalken (auch im Vergleich) */
   .mjb-prob { display: grid; gap: 6px; }
@@ -361,7 +366,7 @@
           <span class="mjb-stand" id="stand-top"></span>
         </div>
       </div>
-      <aside class="hero-next" data-draw="heroNext" aria-label="Nächstes Spiel"></aside>
+      <aside class="hero-next" data-draw="heroNext" aria-label="Letztes Spiel"></aside>
     </div>
   </header>
 
@@ -865,26 +870,42 @@
     return sp.data.filter((g) => !g.played && g.date && g.date >= today && (g.home === T || g.away === T)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] || null;
   };
 
-  // Hero: nächstes Spiel mit Tipp
+  // Hero: letztes Spiel des gewählten Teams
   dash.draw('heroNext', (el) => {
-    const M = window.MJB, g = M.nextGame();
-    if (!g) { el.replaceChildren(); el.hidden = dash.data('spiele').status === 'ok'; return; }
-    el.hidden = false;
-    const home = g.home === M.team, opp = home ? g.away : g.home;
-    const p = M.predict(M.team, opp, home);
+    const M = window.MJB, sp = dash.data('spiele');
+    if (sp.status !== 'ok') return;
     const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-    const days = Math.round((Date.parse(g.date) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5);
-    const top = mk('div', 'hn-top'); top.append(mk('span', null, `Nächstes Spiel · ${home ? 'Heim' : 'Auswärts'}`), mk('span', 'hn-count', days <= 0 ? 'Heute' : days === 1 ? 'Morgen' : `in ${days} Tagen`));
-    const teams = mk('div', 'hn-teams');
-    const sc = mk('div', 'hn-score');
-    if (p) sc.append(mk('span', null, home ? p.tipA : p.tipB), mk('span', 'sep', ':'), mk('span', null, home ? p.tipB : p.tipA)); else sc.textContent = '–:–';
-    teams.append(mk('span', 'hn-team', g.home), sc, mk('span', 'hn-team b', g.away));
-    const cap = mk('div', 'hn-cap', `${M.date(g.date)}${g.time ? ', ' + g.time + ' Uhr' : ''} · Ergebnis-Tipp des Modells`);
+    const mine = sp.data.filter((g) => g.played && (g.home === M.team || g.away === M.team)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const g = mine[mine.length - 1];
+    if (!g) { el.replaceChildren(mk('div', 'hn-cap', 'Noch kein Spiel gespielt.')); return; }
+    const home = g.home === M.team, own = home ? g.homeGoals : g.awayGoals, opp = home ? g.awayGoals : g.homeGoals;
+    const res = own > opp ? ['S', 'Sieg'] : own < opp ? ['N', 'Niederlage'] : ['U', 'Unentschieden'];
+    const days = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(g.date)) / 864e5);
+    const top = mk('div', 'hn-top');
+    top.append(mk('span', null, `Letztes Spiel · ${home ? 'Heim' : 'Auswärts'}`), mk('span', 'hn-res ' + res[0], res[1]));
+    const teams = mk('div', 'hn-teams'), sc = mk('div', 'hn-score');
+    sc.append(mk('span', null, g.homeGoals), mk('span', 'sep', ':'), mk('span', null, g.awayGoals));
+    const tA = mk('span', 'hn-team' + (g.home === M.team ? ' me' : ''), M.short(g.home)), tB = mk('span', 'hn-team b' + (g.away === M.team ? ' me' : ''), M.short(g.away));
+    tA.title = g.home; tB.title = g.away;
+    teams.append(tA, sc, tB);
+    const diff = own - opp;
+    const cap = mk('div', 'hn-cap', `${M.date(g.date)}${days === 0 ? ' (heute)' : days === 1 ? ' (gestern)' : days > 1 ? ` (vor ${days} Tagen)` : ''} · Tordifferenz ${diff > 0 ? '+' : ''}${diff}`);
     const parts = [top, teams, cap];
-    if (p) parts.push(M.probBar(p, M.team, opp, !home));
-    const a = mk('a', 'hn-link', 'Zur Prognose und zum Vergleich →'); a.href = '#spielvorbereitung';
-    a.onclick = () => { M.opp = opp; dash.draw('nextGames'); dash.draw('compare'); };
-    parts.push(a);
+    // Form der letzten Spiele als kleine Leiste
+    const last5 = mine.slice(-5);
+    if (last5.length > 1) {
+      const fr = mk('div', 'hn-form'); fr.append(mk('span', 'k', 'Letzte Spiele'));
+      const dots = mk('span', 'mjb-form');
+      last5.forEach((x) => { const h = x.home === M.team, o = h ? x.homeGoals : x.awayGoals, q = h ? x.awayGoals : x.homeGoals; const c = o > q ? 'S' : o < q ? 'N' : 'U'; const i = mk('i', c, c); i.title = `${M.short(h ? x.away : x.home)} ${o}:${q}`; dots.append(i); });
+      fr.append(dots); parts.push(fr);
+    }
+    const nx = M.nextGame();
+    if (nx) {
+      const nh = nx.home === M.team;
+      const a = mk('a', 'hn-link', `Als Nächstes: ${M.dateShort(nx.date)} ${nh ? 'gegen' : 'bei'} ${nh ? nx.away : nx.home} →`); a.href = '#spielvorbereitung';
+      a.onclick = () => { M.opp = nh ? nx.away : nx.home; dash.draw('nextGames'); dash.draw('compare'); };
+      parts.push(a);
+    }
     el.replaceChildren(...parts);
   });
 
