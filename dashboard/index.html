@@ -1,0 +1,549 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .mjb { display: grid; gap: var(--cds-gap-xl); font-variant-numeric: tabular-nums; }
+  .mjb-head { display: grid; gap: var(--cds-gap-sm); }
+  .mjb-eyebrow { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); letter-spacing: .06em; text-transform: uppercase; margin: 0; }
+  .mjb-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .mjb-lead { margin: 0; max-width: 68ch; line-height: 1.5; }
+  .mjb-lead b { font-weight: var(--cds-font-weight-medium); }
+  .mjb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-sm); }
+  .mjb-controls label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .mjb-controls .dash-select { min-width: 0; max-width: 100%; }
+  .mjb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--cds-gap-md); }
+  .mjb-kpi { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md) var(--cds-pad-lg); display: grid; gap: var(--cds-gap-xs); min-width: 0; }
+  .mjb-kpi-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .mjb-kpi-value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.1; min-height: 1.1em; }
+  .mjb-kpi-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); min-height: 1.2em; overflow-wrap: anywhere; }
+  .mjb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--cds-gap-xl) var(--cds-gap-lg); }
+  .mjb-sec { display: grid; gap: var(--cds-gap-sm); min-width: 0; align-content: start; }
+  .mjb-sec h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .mjb-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; line-height: 1.45; }
+  .mjb-chart { position: relative; width: 100%; min-height: 260px; }
+  .mjb-chart svg { display: block; overflow: visible; width: 100%; max-width: 100%; height: auto; }
+  .mjb-chart text { font-size: var(--cds-font-size-caption); fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
+  .mjb-chart .lbl-strong { fill: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .mjb-chart .domain, .mjb-chart .tick line { stroke: var(--cds-chart-axis); }
+  .mjb-chart .grid line { stroke: var(--cds-chart-grid); }
+  .mjb-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); line-height: 1.4; white-space: nowrap; z-index: 2; }
+  .mjb-tip span { color: var(--cds-text-secondary); }
+  .mjb-tablewrap { overflow-x: auto; min-width: 0; }
+  .mjb-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); }
+  .mjb-table th { text-align: right; font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .mjb-table td { text-align: right; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .mjb-table .l { text-align: left; }
+  .mjb-table tr.is-sel td { background: color-mix(in srgb, var(--color-fg) 6%, transparent); font-weight: var(--cds-font-weight-medium); }
+  .mjb-table tbody tr { cursor: pointer; }
+  .mjb-table tbody tr:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+  .mjb-zone-top td:first-child { box-shadow: inset 3px 0 0 var(--color-ok); }
+  .mjb-zone-low td:first-child { box-shadow: inset 3px 0 0 var(--color-bad); }
+  .mjb-form { display: inline-flex; gap: 3px; }
+  .mjb-form i { display: inline-block; width: 16px; height: 16px; border-radius: 3px; font-style: normal; font-size: 10px; line-height: 16px; text-align: center; color: var(--color-bg); }
+  .mjb-form .S { background: var(--color-ok); } .mjb-form .U { background: var(--color-warn); } .mjb-form .N { background: var(--color-bad); }
+  .mjb-next { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--cds-gap-xs); }
+  .mjb-next li { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: var(--cds-gap-sm); padding: var(--cds-pad-sm) 0; border-bottom: 1px solid var(--color-border-line); align-items: baseline; }
+  .mjb-next .d { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .mjb-next .o { min-width: 0; overflow-wrap: anywhere; }
+  .mjb-next .ha { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .mjb details { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
+  .mjb summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .mjb details ol, .mjb details ul { line-height: 1.55; max-width: 72ch; padding-left: 1.3em; }
+  .mjb-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .mjb-legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+</style>
+
+<div class="mjb">
+  <header class="mjb-head" id="kopf">
+    <p class="mjb-eyebrow">HVNB · Regionalliga männliche B-Jugend · Saison 2026/27</p>
+    <h1 class="mjb-title">Regionalliga mJB Statistik</h1>
+    <p class="mjb-lead"><b data-draw="leader" class="dash-skeleton">—</b> führt die Tabelle mit <b data-draw="leaderPts" class="dash-skeleton">—</b> Punkten an. Dein Team <b data-draw="selName" class="dash-skeleton">—</b> steht auf Platz <b data-draw="selRankTxt" class="dash-skeleton">—</b> mit <b data-draw="selPtsTxt" class="dash-skeleton">—</b> Punkten.</p>
+    <div class="mjb-controls">
+      <label for="mjb-team">Team im Fokus</label>
+      <select id="mjb-team" class="dash-select" data-draw="teamSel" aria-label="Team im Fokus" data-source="tabelle"></select>
+    </div>
+  </header>
+
+  <section class="mjb-kpis" id="kennzahlen-team" aria-label="Kennzahlen des gewählten Teams">
+    <div class="mjb-kpi"><span class="mjb-kpi-label">Tabellenplatz</span><span class="mjb-kpi-value dash-skeleton" data-draw="kRank"></span><span class="mjb-kpi-sub" data-draw="kRankSub"></span></div>
+    <div class="mjb-kpi"><span class="mjb-kpi-label">Punkte</span><span class="mjb-kpi-value dash-skeleton" data-draw="kPts"></span><span class="mjb-kpi-sub" data-draw="kPtsSub"></span></div>
+    <div class="mjb-kpi"><span class="mjb-kpi-label">Tore pro Spiel</span><span class="mjb-kpi-value dash-skeleton" data-draw="kGf"></span><span class="mjb-kpi-sub" data-draw="kGfSub"></span></div>
+    <div class="mjb-kpi"><span class="mjb-kpi-label">Gegentore pro Spiel</span><span class="mjb-kpi-value dash-skeleton" data-draw="kGa"></span><span class="mjb-kpi-sub" data-draw="kGaSub"></span></div>
+    <div class="mjb-kpi"><span class="mjb-kpi-label">7-Meter-Quote</span><span class="mjb-kpi-value dash-skeleton" data-draw="k7m"></span><span class="mjb-kpi-sub" data-draw="k7mSub"></span></div>
+    <div class="mjb-kpi"><span class="mjb-kpi-label">Bester Werfer</span><span class="mjb-kpi-value dash-skeleton" data-draw="kTop"></span><span class="mjb-kpi-sub" data-draw="kTopSub"></span></div>
+  </section>
+
+  <section class="mjb-sec" id="tabelle">
+    <h2>Tabelle</h2>
+    <p class="mjb-note">Grün markiert Platz 1, rot den letzten Platz. Form = die letzten fünf Spiele (S Sieg, U Unentschieden, N Niederlage), das jüngste rechts. Zeile antippen, um das Team in den Fokus zu nehmen.</p>
+    <div class="mjb-tablewrap">
+      <table class="mjb-table" data-source="tabelle" data-row-key="team">
+        <thead><tr>
+          <th data-field="rank">Pl.</th><th class="l" data-field="team">Mannschaft</th><th data-field="games">Sp.</th>
+          <th data-field="w">S</th><th data-field="d">U</th><th data-field="l">N</th>
+          <th data-field="gf">Tore</th><th data-field="ga">Gegent.</th><th data-field="diff">+/−</th><th data-field="pts">Punkte</th>
+          <th class="l" data-source="form" data-field="form">Form</th>
+        </tr></thead>
+        <tbody data-draw="tableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="mjb-grid">
+    <section class="mjb-sec" id="verlauf">
+      <h2>Tabellenverlauf nach Spieltagen</h2>
+      <p class="mjb-note">Platz nach jedem Spielwochenende. Teams mit Nachholspielen stehen zwischendurch oft schlechter, als sie sind.</p>
+      <div class="mjb-legend"><span><i data-draw="legSel"></i><span data-draw="legSelName">Team im Fokus</span></span><span><i style="background: var(--cds-chart-muted)"></i>übrige Teams</span></div>
+      <div class="mjb-chart" data-draw="chartVerlauf" data-source="verlauf"></div>
+    </section>
+
+    <section class="mjb-sec" id="angriff-abwehr">
+      <h2>Angriff gegen Abwehr</h2>
+      <p class="mjb-note">Rechts = viele eigene Tore, oben = wenige Gegentore. Oben rechts stehen die stärksten Teams. Die gestrichelten Linien zeigen den Ligaschnitt.</p>
+      <div class="mjb-chart" data-draw="chartScatter" data-source="kennzahlen"></div>
+    </section>
+
+    <section class="mjb-sec" id="ergebnisse">
+      <h2>Ergebnisse von <span data-draw="selName2">—</span></h2>
+      <p class="mjb-note">Tordifferenz je Spiel, in zeitlicher Reihenfolge. (H) Heimspiel, (A) Auswärtsspiel.</p>
+      <div class="mjb-chart" data-draw="chartResults" data-source="spiele"></div>
+    </section>
+
+    <section class="mjb-sec" id="naechste-spiele">
+      <h2>Nächste Spiele</h2>
+      <ul class="mjb-next" data-draw="nextGames"></ul>
+    </section>
+
+    <section class="mjb-sec" id="torschuetzen">
+      <h2>Torschützen der Liga</h2>
+      <p class="mjb-note">Die zwölf besten Werfer. Spieler des Teams im Fokus sind farbig.</p>
+      <div class="mjb-chart" data-draw="chartScorers" data-source="torschuetzen"></div>
+    </section>
+
+    <section class="mjb-sec" id="werfer-team">
+      <h2>Werfer von <span data-draw="selName3">—</span></h2>
+      <div class="mjb-tablewrap">
+        <table class="mjb-table" data-source="torschuetzen" data-row-key="name,team">
+          <thead><tr><th class="l" data-field="name">Spieler</th><th data-field="goals">Tore</th><th data-field="games">Spiele</th><th data-field="perGame">∅ je Spiel</th></tr></thead>
+          <tbody data-draw="teamScorers"></tbody>
+        </table>
+      </div>
+      <p class="mjb-note">Erfasst sind die 100 besten Werfer der Liga laut nuLiga. Namen sind gekürzt, weil es eine Jugendliga ist.</p>
+    </section>
+
+    <section class="mjb-sec" id="siebenmeter">
+      <h2>Beste 7-Meter-Schützen</h2>
+      <div class="mjb-tablewrap">
+        <table class="mjb-table" data-source="siebenmeter" data-row-key="name,team">
+          <thead><tr><th class="l" data-field="name">Spieler</th><th class="l" data-field="team">Team</th><th data-field="goals">Tore</th><th data-field="attempts">Versuche</th><th data-field="rate">Quote</th></tr></thead>
+          <tbody data-draw="sevens"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mjb-sec" id="fairplay">
+      <h2>Zeitstrafen und Karten</h2>
+      <p class="mjb-note">Zwei-Minuten-Strafen pro Spiel je Team, dazu Gelbe und Rote Karten der Saison.</p>
+      <div class="mjb-tablewrap">
+        <table class="mjb-table" data-source="kennzahlen" data-row-key="team">
+          <thead><tr><th class="l" data-field="team">Team</th><th data-field="strafenSchnitt">2 Min. / Spiel</th><th data-field="gelb">Gelb</th><th data-field="rot">Rot</th></tr></thead>
+          <tbody data-draw="fairplay"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <details id="konzept">
+    <summary>So entsteht dieses Dashboard und wie es weitergeht</summary>
+    <ol>
+      <li><b>Datenquelle:</b> Die öffentlichen nuLiga-Seiten des HVNB (hvnb-handball.liga.nu): Tabelle, Spielplan, Torschützen, 7-Meter- und Teamstatistik.</li>
+      <li><b>Abruf:</b> Ein kleines Python-Skript (scraper.py) liest diese Seiten aus und speichert fünf JSON-Dateien. Spielernamen werden dabei gekürzt.</li>
+      <li><b>Dashboard:</b> Dieses Dashboard liest die Dateien. Der Tabellenverlauf, die Form und alle Schnittwerte werden hier aus den Spielergebnissen berechnet und sind unter „Quellen“ nachvollziehbar.</li>
+      <li><b>Aktualisieren:</b> Skript ausführen und Dateien neu hochladen, später automatisch jeden Sonntagabend.</li>
+    </ol>
+    <p class="mjb-note">Nächste Ausbaustufen: Spielberichte (PDF) für Spielverlauf und Torfolge je Minute, Heim-/Auswärtstabelle, Prognose der Endtabelle aus den Restspielen.</p>
+  </details>
+</div>
+
+<script>
+  // ---------- Gemeinsame Helfer
+  window.MJB = window.MJB || { team: 'TV Georgsmarienhütte' };
+  try { const t = localStorage.getItem('mjb-team'); if (t) window.MJB.team = t; } catch (e) {}
+  const SHORT = {
+    'mJSG Buxtehude/ Beckdorf': 'Buxtehude/Beckdorf', 'TV Georgsmarienhütte': 'Georgsmarienhütte', 'TvdH Oldenburg': 'Oldenburg',
+    'TSV Anderten': 'Anderten', 'Northeimer HC': 'Northeim', 'TuS Vinnhorst': 'Vinnhorst', 'HC Bremen II': 'Bremen II',
+    'VfL Hameln': 'Hameln', 'MTV Braunschweig II': 'Braunschweig II', 'JSG Fredenbeck/Stade/Harsefeld': 'Fredenbeck/Stade/H.'
+  };
+  window.MJB.short = (t) => SHORT[t] || t;
+  window.MJB.enc = (s) => String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
+  window.MJB.num1 = (v) => (v == null || isNaN(v)) ? '—' : d3.format('.1f')(v).replace('.', ',');
+  window.MJB.pct = (v) => (v == null || isNaN(v)) ? '—' : d3.format('.1f')(v).replace('.', ',') + ' %';
+  window.MJB.date = (iso) => iso ? d3.utcFormat('%d.%m.%Y')(d3.utcParse('%Y-%m-%d')(iso)) : 'Termin offen';
+  window.MJB.dateShort = (iso) => iso ? d3.utcFormat('%d.%m.')(d3.utcParse('%Y-%m-%d')(iso)) : 'offen';
+  window.MJB.DRAWS = ['leader','leaderPts','selName','selName2','selName3','selRankTxt','selPtsTxt','teamSel','kRank','kRankSub','kPts','kPtsSub','kGf','kGfSub','kGa','kGaSub','k7m','k7mSub','kTop','kTopSub','tableBody','legSelName','legSel','chartVerlauf','chartScatter','chartResults','nextGames','chartScorers','teamScorers','fairplay'];
+  window.MJB.select = (team) => {
+    window.MJB.team = team;
+    try { localStorage.setItem('mjb-team', team); } catch (e) {}
+    window.MJB.DRAWS.forEach((n) => dash.draw(n));
+  };
+  // ein Wert-Element mit Herkunfts-Markierung
+  window.MJB.mark = (text, source, field, where) => {
+    const s = document.createElement('span');
+    s.textContent = text;
+    s.dataset.source = source; s.dataset.field = field;
+    if (where) s.dataset.where = where;
+    return s;
+  };
+  window.MJB.tip = (box) => {
+    let t = box.querySelector('.mjb-tip');
+    if (!t) { t = document.createElement('div'); t.className = 'mjb-tip'; t.hidden = true; box.appendChild(t); }
+    return {
+      show(ev, lines) {
+        t.replaceChildren(...lines.map((l, i) => { const d = document.createElement('div'); if (i > 0) { const s = document.createElement('span'); s.textContent = l; d.appendChild(s); } else d.textContent = l; return d; }));
+        t.hidden = false;
+        const r = box.getBoundingClientRect();
+        const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left, y = (ev.touches ? ev.touches[0].clientY : ev.clientY) - r.top;
+        const w = t.offsetWidth, h = t.offsetHeight;
+        t.style.left = Math.max(0, Math.min(r.width - w, x + 12)) + 'px';
+        t.style.top = Math.max(0, y - h - 10) + 'px';
+      },
+      hide() { t.hidden = true; }
+    };
+  };
+</script>
+
+<script>
+  // ---------- Berechnungen (in "Quellen" nachvollziehbar)
+  dash.calc('kennzahlen', {
+    title: 'Kennzahlen je Team',
+    description: 'Tore und Gegentore pro Spiel aus der Tabelle, 7-Meter-Quote und Zeitstrafen pro Spiel aus der Teamstatistik.',
+    inputs: ['tabelle', 'teamstatistik'],
+    fn: (tabelle, teamstatistik) => tabelle.map((t) => {
+      const s = teamstatistik.find((x) => x.team === t.team) || {};
+      const g = t.games || 1;
+      return {
+        team: t.team,
+        toreSchnitt: Math.round((t.gf / g) * 10) / 10,
+        gegentoreSchnitt: Math.round((t.ga / g) * 10) / 10,
+        siebenQuote: s.sevenRate ?? null,
+        strafenSchnitt: s.suspensions != null ? Math.round((s.suspensions / g) * 100) / 100 : null,
+        gelb: s.yellow ?? 0,
+        rot: s.red ?? 0
+      };
+    })
+  });
+
+  dash.calc('form', {
+    title: 'Form (letzte 5 Spiele)',
+    description: 'Ergebnisse der letzten fünf gespielten Spiele je Team, ältestes zuerst: S Sieg, U Unentschieden, N Niederlage.',
+    inputs: ['spiele', 'tabelle'],
+    fn: (spiele, tabelle) => tabelle.map((t) => {
+      const mine = spiele.filter((g) => g.played && (g.home === t.team || g.away === t.team))
+        .sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.no - b.no).slice(-5);
+      const form = mine.map((g) => {
+        const own = g.home === t.team ? g.homeGoals : g.awayGoals, opp = g.home === t.team ? g.awayGoals : g.homeGoals;
+        return own > opp ? 'S' : own === opp ? 'U' : 'N';
+      }).join(' ');
+      return { team: t.team, form };
+    })
+  });
+
+  dash.calc('verlauf', {
+    title: 'Tabellenverlauf',
+    description: 'Tabellenplatz und Punkte jedes Teams nach jedem Spieltermin, berechnet aus allen bis dahin gespielten Spielen (Punkte, dann Tordifferenz, dann erzielte Tore).',
+    inputs: ['spiele', 'tabelle'],
+    fn: (spiele, tabelle) => {
+      const played = spiele.filter((g) => g.played && g.date);
+      const dates = [...new Set(played.map((g) => g.date))].sort();
+      const weeks = [];
+      dates.forEach((d) => {  // Termine innerhalb von 3 Tagen zu einem Spielwochenende zusammenfassen
+        const last = weeks[weeks.length - 1];
+        if (last && (Date.parse(d) - Date.parse(last[last.length - 1])) / 864e5 <= 3) last.push(d); else weeks.push([d]);
+      });
+      const rows = [];
+      weeks.forEach((w) => {
+        const cut = w[w.length - 1];
+        const st = tabelle.map((t) => ({ team: t.team, pts: 0, gf: 0, ga: 0, sp: 0 }));
+        played.filter((g) => g.date <= cut).forEach((g) => {
+          const h = st.find((s) => s.team === g.home), a = st.find((s) => s.team === g.away);
+          if (!h || !a) return;
+          h.gf += g.homeGoals; h.ga += g.awayGoals; a.gf += g.awayGoals; a.ga += g.homeGoals; h.sp++; a.sp++;
+          if (g.homeGoals > g.awayGoals) h.pts += 2; else if (g.homeGoals < g.awayGoals) a.pts += 2; else { h.pts++; a.pts++; }
+        });
+        st.sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.team.localeCompare(y.team));
+        st.forEach((s, i) => rows.push({ datum: cut, team: s.team, platz: i + 1, punkte: s.pts, spiele: s.sp }));
+      });
+      return rows;
+    }
+  });
+</script>
+
+<script>
+  // ---------- Kopfzeile, Auswahl, Kennzahlen
+  const M = window.MJB;
+  const sel = () => M.team;
+  const row = (src) => { const r = dash.data(src); return r.status === 'ok' ? r : null; };
+  const dashIt = (el) => { el.textContent = '—'; };
+  const unskel = (el) => el.classList.remove('dash-skeleton');
+  const teamRow = () => { const t = row('tabelle'); return t ? (t.data.find((x) => x.team === sel()) || t.data[0]) : null; };
+  const ok = (src, el) => { const r = dash.data(src); if (r.status === 'loading') return null; unskel(el); if (r.status !== 'ok') { dashIt(el); return null; } return r.data; };
+
+  dash.draw('teamSel', (s) => {
+    const t = row('tabelle');
+    const teams = t ? t.data.map((x) => x.team) : [];
+    s.replaceChildren(...teams.map((n) => new Option(n, n)));
+    if (teams.length && !teams.includes(M.team)) M.team = teams[0];
+    s.value = M.team;
+    s.onchange = () => M.select(s.value);
+  });
+
+  dash.draw('leader', (el) => { const d = ok('tabelle', el); if (!d) return; const r = d[0]; el.replaceChildren(M.mark(r.team, 'tabelle', 'team', 'rank=1')); });
+  dash.draw('leaderPts', (el) => { const d = ok('tabelle', el); if (!d) return; el.replaceChildren(M.mark(String(d[0].pts), 'tabelle', 'pts', 'rank=1')); });
+  ['selName', 'selName2', 'selName3', 'legSelName'].forEach((n) => dash.draw(n, (el) => { const d = ok('tabelle', el); if (!d) return; el.textContent = (teamRow() || {}).team || '—'; }));
+  dash.draw('selRankTxt', (el) => { const d = ok('tabelle', el); if (!d) return; const r = teamRow(); el.replaceChildren(M.mark(String(r.rank), 'tabelle', 'rank', 'team=' + M.enc(r.team))); });
+  dash.draw('selPtsTxt', (el) => { const d = ok('tabelle', el); if (!d) return; const r = teamRow(); el.replaceChildren(M.mark(String(r.pts), 'tabelle', 'pts', 'team=' + M.enc(r.team))); });
+
+  dash.draw('legSel', (el) => { el.style.background = dash.colors[0]; });
+  dash.draw('kRank', (el) => { const d = ok('tabelle', el); if (!d) return; const r = teamRow(); el.replaceChildren(M.mark(r.rank + '.', 'tabelle', 'rank', 'team=' + M.enc(r.team))); });
+  dash.draw('kRankSub', (el) => {
+    const v = dash.data('verlauf'); const t = row('tabelle');
+    if (!t || v.status !== 'ok' || !v.data.length) { el.textContent = ''; return; }
+    const dates = [...new Set(v.data.map((x) => x.datum))];
+    if (dates.length < 2) { el.textContent = ''; return; }
+    const prev = v.data.find((x) => x.datum === dates[dates.length - 2] && x.team === sel());
+    const now = v.data.find((x) => x.datum === dates[dates.length - 1] && x.team === sel());
+    if (!prev || !now) { el.textContent = ''; return; }
+    const ch = prev.platz - now.platz;
+    el.textContent = ch > 0 ? `▲ ${ch} seit dem Wochenende davor` : ch < 0 ? `▼ ${-ch} seit dem Wochenende davor` : 'unverändert zum Wochenende davor';
+    el.style.color = ch > 0 ? 'var(--color-ok)' : ch < 0 ? 'var(--color-bad)' : '';
+  });
+  dash.draw('kPts', (el) => { const d = ok('tabelle', el); if (!d) return; const r = teamRow(); el.replaceChildren(M.mark(String(r.pts), 'tabelle', 'pts', 'team=' + M.enc(r.team))); });
+  dash.draw('kPtsSub', (el) => { const d = ok('tabelle', el); if (!d) { el.textContent = ''; return; } const r = teamRow(); el.textContent = `${r.w} S · ${r.d} U · ${r.l} N in ${r.games} Spielen`; });
+  dash.draw('kGf', (el) => { const d = ok('kennzahlen', el); if (!d) return; const r = d.find((x) => x.team === sel()); if (!r) return dashIt(el); el.replaceChildren(M.mark(M.num1(r.toreSchnitt), 'kennzahlen', 'toreSchnitt', 'team=' + M.enc(r.team))); });
+  dash.draw('kGa', (el) => { const d = ok('kennzahlen', el); if (!d) return; const r = d.find((x) => x.team === sel()); if (!r) return dashIt(el); el.replaceChildren(M.mark(M.num1(r.gegentoreSchnitt), 'kennzahlen', 'gegentoreSchnitt', 'team=' + M.enc(r.team))); });
+  const rankOf = (d, f, asc) => { const s = [...d].sort((a, b) => asc ? a[f] - b[f] : b[f] - a[f]); return s.findIndex((x) => x.team === sel()) + 1; };
+  dash.draw('kGfSub', (el) => { const r = dash.data('kennzahlen'); if (r.status !== 'ok' || !r.data.length) { el.textContent = ''; return; } el.textContent = `${rankOf(r.data, 'toreSchnitt')}. bester Angriff der Liga`; });
+  dash.draw('kGaSub', (el) => { const r = dash.data('kennzahlen'); if (r.status !== 'ok' || !r.data.length) { el.textContent = ''; return; } el.textContent = `${rankOf(r.data, 'gegentoreSchnitt', true)}. beste Abwehr der Liga`; });
+  dash.draw('k7m', (el) => { const d = ok('teamstatistik', el); if (!d) return; const r = d.find((x) => x.team === sel()); if (!r) return dashIt(el); el.replaceChildren(M.mark(M.pct(r.sevenRate), 'teamstatistik', 'sevenRate', 'team=' + M.enc(r.team))); });
+  dash.draw('k7mSub', (el) => { const r = row('teamstatistik'); const x = r && r.data.find((y) => y.team === sel()); el.textContent = x ? `${x.sevenGoals} von ${x.sevenAttempts} verwandelt` : ''; });
+  dash.draw('kTop', (el) => {
+    const d = ok('torschuetzen', el); if (!d) return;
+    const p = d.filter((x) => x.team === sel()).sort((a, b) => b.goals - a.goals)[0];
+    if (!p) return dashIt(el);
+    el.replaceChildren(M.mark(String(p.goals), 'torschuetzen', 'goals', `name=${M.enc(p.name)}&team=${M.enc(p.team)}`), document.createTextNode(' Tore'));
+  });
+  dash.draw('kTopSub', (el) => {
+    const r = row('torschuetzen'); const p = r && r.data.filter((x) => x.team === sel()).sort((a, b) => b.goals - a.goals)[0];
+    if (!p) { el.textContent = ''; return; }
+    const lr = r.data.indexOf(p) + 1;
+    el.textContent = `${p.name} · Platz ${lr} der Liga`;
+  });
+</script>
+
+<script>
+  // ---------- Tabelle und Listen
+  const M2 = window.MJB;
+  const failRow = (tb, cols, msg) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = cols; td.className = 'l'; td.textContent = msg; tr.appendChild(td); tb.replaceChildren(tr); };
+  const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; };
+
+  dash.draw('tableBody', (tb) => {
+    const t = dash.data('tabelle'), f = dash.data('form');
+    if (t.status === 'loading') return;
+    if (t.status !== 'ok') return failRow(tb, 11, 'Die Tabelle konnte nicht geladen werden.');
+    const n = t.data.length;
+    tb.replaceChildren(...t.data.map((r) => {
+      const tr = document.createElement('tr');
+      tr.dataset.key = M2.enc(r.team);
+      tr.tabIndex = 0;
+      if (r.team === M2.team) tr.classList.add('is-sel');
+      if (r.rank === 1) tr.classList.add('mjb-zone-top');
+      if (r.rank === n) tr.classList.add('mjb-zone-low');
+      tr.append(cell(r.rank), cell(r.team, 'l'), cell(r.games), cell(r.w), cell(r.d), cell(r.l), cell(r.gf), cell(r.ga), cell((r.diff > 0 ? '+' : '') + r.diff), cell(r.pts + ':' + r.ptsMinus));
+      const fc = cell('', 'l'); const wrap = document.createElement('span'); wrap.className = 'mjb-form';
+      const fr = f.status === 'ok' ? f.data.find((x) => x.team === r.team) : null;
+      (fr && fr.form ? fr.form.split(' ') : []).forEach((c) => { const i = document.createElement('i'); i.className = c; i.textContent = c; wrap.appendChild(i); });
+      fc.appendChild(wrap); tr.appendChild(fc);
+      tr.onclick = () => M2.select(r.team);
+      tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); M2.select(r.team); } };
+      return tr;
+    }));
+  });
+
+  dash.draw('teamScorers', (tb) => {
+    const r = dash.data('torschuetzen');
+    if (r.status === 'loading') return;
+    if (r.status !== 'ok') return failRow(tb, 4, 'Die Torschützen konnten nicht geladen werden.');
+    const mine = r.data.filter((x) => x.team === M2.team).sort((a, b) => b.goals - a.goals);
+    if (!mine.length) return failRow(tb, 4, 'Kein Spieler dieses Teams unter den 100 besten Werfern.');
+    tb.replaceChildren(...mine.map((p) => { const tr = document.createElement('tr'); tr.dataset.key = M2.enc(p.name) + ',' + M2.enc(p.team); tr.append(cell(p.name, 'l'), cell(p.goals), cell(p.games), cell(M2.num1(p.perGame))); return tr; }));
+  });
+
+  dash.draw('sevens', (tb) => {
+    const r = dash.data('siebenmeter');
+    if (r.status === 'loading') return;
+    if (r.status !== 'ok') return failRow(tb, 5, 'Die 7-Meter-Statistik konnte nicht geladen werden.');
+    tb.replaceChildren(...r.data.slice(0, 10).map((p) => {
+      const tr = document.createElement('tr'); tr.dataset.key = M2.enc(p.name) + ',' + M2.enc(p.team);
+      if (p.team === M2.team) tr.classList.add('is-sel');
+      tr.append(cell(p.name, 'l'), cell(M2.short(p.team), 'l'), cell(p.goals), cell(p.attempts), cell(M2.pct(p.rate))); return tr;
+    }));
+  });
+
+  dash.draw('fairplay', (tb) => {
+    const r = dash.data('kennzahlen');
+    if (r.status === 'loading' || r.data == null) return;
+    if (r.status !== 'ok') return failRow(tb, 4, 'Die Teamstatistik konnte nicht geladen werden.');
+    tb.replaceChildren(...[...r.data].sort((a, b) => a.strafenSchnitt - b.strafenSchnitt).map((p) => {
+      const tr = document.createElement('tr'); tr.dataset.key = M2.enc(p.team);
+      if (p.team === M2.team) tr.classList.add('is-sel');
+      tr.append(cell(p.team, 'l'), cell(d3.format('.2f')(p.strafenSchnitt).replace('.', ',')), cell(p.gelb), cell(p.rot)); return tr;
+    }));
+  });
+
+  dash.draw('nextGames', (ul) => {
+    const r = dash.data('spiele');
+    if (r.status === 'loading') return;
+    const msg = (t) => { const li = document.createElement('li'); li.textContent = t; ul.replaceChildren(li); };
+    if (r.status !== 'ok') return msg('Der Spielplan konnte nicht geladen werden.');
+    const up = r.data.filter((g) => !g.played && (g.home === M2.team || g.away === M2.team))
+      .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).slice(0, 5);
+    if (!up.length) return msg('Keine offenen Spiele mehr.');
+    ul.replaceChildren(...up.map((g) => {
+      const li = document.createElement('li');
+      li.dataset.source = 'spiele'; li.dataset.where = 'no=' + g.no;
+      const home = g.home === M2.team;
+      const d = document.createElement('span'); d.className = 'd'; d.textContent = M2.date(g.date) + (g.time ? ' · ' + g.time : '');
+      const o = document.createElement('span'); o.className = 'o'; o.textContent = (home ? 'gegen ' : 'bei ') + (home ? g.away : g.home);
+      const ha = document.createElement('span'); ha.className = 'ha'; ha.textContent = home ? 'Heim' : 'Auswärts';
+      li.append(d, o, ha); return li;
+    }));
+  });
+</script>
+
+<script>
+  // ---------- Diagramme
+  const M3 = window.MJB;
+  const C0 = () => dash.colors[0], C1 = () => dash.colors[1] || dash.colors[0];
+  const failBox = (el, t) => { const p = document.createElement('p'); p.className = 'mjb-note'; p.textContent = t; el.replaceChildren(p); };
+  const svgIn = (el, w, h, label) => {
+    el.querySelectorAll('svg').forEach((s) => s.remove());
+    const svg = d3.select(el).insert('svg', ':first-child').attr('width', w).attr('height', h).attr('viewBox', `0 0 ${w} ${h}`).attr('role', 'img').attr('aria-label', label);
+    return svg;
+  };
+  const styleAxis = (g) => { g.selectAll('text').attr('font-size', null).attr('font-family', null); return g; };
+
+  // Tabellenverlauf
+  dash.draw('chartVerlauf', (el) => {
+    const r = dash.data('verlauf');
+    if (r.status === 'loading' || r.data == null) return;
+    if (r.status !== 'ok' || !r.data.length) return failBox(el, 'Der Tabellenverlauf konnte nicht berechnet werden.');
+    const W = el.clientWidth || 360, H = 280, m = { t: 12, r: 16, b: 28, l: 30 };
+    const parse = d3.utcParse('%Y-%m-%d');
+    const data = r.data.map((d) => ({ ...d, dt: parse(d.datum) }));
+    const n = d3.max(data, (d) => d.platz);
+    const x = d3.scaleUtc().domain(d3.extent(data, (d) => d.dt)).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([1, n]).range([m.t, H - m.b]);
+    const svg = svgIn(el, W, H, 'Liniendiagramm: Tabellenplatz je Team nach jedem Spielwochenende');
+    svg.append('g').attr('class', 'grid').selectAll('line').data(d3.range(1, n + 1)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y);
+    styleAxis(svg.append('g').attr('transform', `translate(${m.l - 6},0)`).call(d3.axisLeft(y).tickValues(d3.range(1, n + 1)).tickSize(0)).call((g) => g.select('.domain').remove()));
+    styleAxis(svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 90))).tickFormat(d3.utcFormat('%d.%m.'))));
+    const byTeam = d3.group(data, (d) => d.team);
+    const line = d3.line().x((d) => x(d.dt)).y((d) => y(d.platz));
+    const others = [...byTeam].filter(([t]) => t !== M3.team), mine = byTeam.get(M3.team) || [];
+    svg.append('g').selectAll('path').data(others).join('path').attr('d', ([, v]) => line(v)).attr('fill', 'none').style('stroke', 'var(--cds-chart-muted)').attr('stroke-width', 1.25);
+    svg.append('path').attr('d', line(mine)).attr('fill', 'none').style('stroke', C0()).attr('stroke-width', 3).attr('stroke-linejoin', 'round');
+    svg.append('g').selectAll('circle').data(mine).join('circle').attr('cx', (d) => x(d.dt)).attr('cy', (d) => y(d.platz)).attr('r', 4).style('fill', C0()).style('stroke', 'var(--color-bg)').attr('stroke-width', 1.5);
+    const last = mine[mine.length - 1];
+    if (last) svg.append('text').attr('class', 'lbl-strong').attr('x', x(last.dt)).attr('y', y(last.platz) - 9).attr('text-anchor', 'end').text(last.platz + '.');
+    const tip = M3.tip(el); const dates = [...new Set(data.map((d) => +d.dt))].sort((a, b) => a - b);
+    const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('hidden', true);
+    const move = (ev) => {
+      const [px] = d3.pointer(ev.touches ? ev.touches[0] : ev, svg.node());
+      const t = dates.reduce((a, b) => Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a);
+      const at = data.filter((d) => +d.dt === t).sort((a, b) => a.platz - b.platz);
+      const me = at.find((d) => d.team === M3.team);
+      guide.attr('x1', x(t)).attr('x2', x(t)).attr('hidden', null);
+      tip.show(ev, [`nach dem ${d3.utcFormat('%d.%m.%Y')(new Date(t))}`, me ? `${M3.short(me.team)}: Platz ${me.platz}, ${me.punkte} Punkte (${me.spiele} Sp.)` : '', `Spitze: ${M3.short(at[0].team)}, ${at[0].punkte} Punkte`]);
+    };
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      .on('mousemove touchstart touchmove', move).on('mouseleave touchend', () => { tip.hide(); guide.attr('hidden', true); });
+  });
+
+  // Angriff gegen Abwehr
+  dash.draw('chartScatter', (el) => {
+    const r = dash.data('kennzahlen');
+    if (r.status === 'loading' || r.data == null) return;
+    if (r.status !== 'ok' || !r.data.length) return failBox(el, 'Die Kennzahlen konnten nicht berechnet werden.');
+    const W = el.clientWidth || 360, H = 310, m = { t: 30, r: 18, b: 40, l: 44 };
+    const d = r.data;
+    const x = d3.scaleLinear().domain(d3.extent(d, (v) => v.toreSchnitt)).nice().range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain(d3.extent(d, (v) => v.gegentoreSchnitt)).nice().range([m.t, H - m.b]);
+    const svg = svgIn(el, W, H, 'Streudiagramm: Tore pro Spiel gegen Gegentore pro Spiel je Team');
+    styleAxis(svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 80))).tickFormat((v) => String(v).replace('.', ','))));
+    styleAxis(svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => String(v).replace('.', ','))));
+    svg.append('text').attr('x', W - m.r).attr('y', H - 6).attr('text-anchor', 'end').text('eigene Tore pro Spiel →');
+    svg.append('text').attr('x', 0).attr('y', 12).attr('text-anchor', 'start').text('Gegentore pro Spiel (oben = weniger)');
+    const mx = d3.mean(d, (v) => v.toreSchnitt), my = d3.mean(d, (v) => v.gegentoreSchnitt);
+    svg.append('line').attr('x1', x(mx)).attr('x2', x(mx)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 4');
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(my)).attr('y2', y(my)).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 4');
+    const tip = M3.tip(el);
+    const g = svg.append('g').selectAll('g').data([...d].sort((a, b) => (a.team === M3.team) - (b.team === M3.team))).join('g').attr('transform', (v) => `translate(${x(v.toreSchnitt)},${y(v.gegentoreSchnitt)})`);
+    g.append('circle').attr('r', (v) => v.team === M3.team ? 7 : 5).style('fill', (v) => v.team === M3.team ? C0() : 'var(--cds-chart-muted)').style('stroke', 'var(--color-bg)').attr('stroke-width', 1.5);
+    g.append('text').attr('class', (v) => v.team === M3.team ? 'lbl-strong' : null).attr('y', -9)
+      .attr('text-anchor', (v) => x(v.toreSchnitt) > W - 90 ? 'end' : x(v.toreSchnitt) < m.l + 60 ? 'start' : 'middle').text((v) => M3.short(v.team));
+    g.append('circle').attr('r', 14).attr('fill', 'transparent').style('cursor', 'pointer')
+      .on('mousemove touchstart', (ev, v) => tip.show(ev, [v.team, `${M3.num1(v.toreSchnitt)} Tore, ${M3.num1(v.gegentoreSchnitt)} Gegentore pro Spiel`]))
+      .on('mouseleave touchend', () => tip.hide())
+      .on('click', (ev, v) => M3.select(v.team));
+  });
+
+  // Ergebnisse des Teams
+  dash.draw('chartResults', (el) => {
+    const r = dash.data('spiele');
+    if (r.status === 'loading') return;
+    if (r.status !== 'ok') return failBox(el, 'Der Spielplan konnte nicht geladen werden.');
+    const games = r.data.filter((g) => g.played && (g.home === M3.team || g.away === M3.team)).sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((g) => {
+      const home = g.home === M3.team; const own = home ? g.homeGoals : g.awayGoals, opp = home ? g.awayGoals : g.homeGoals;
+      return { ...g, home: home, opp: home ? g.away : g.home, own, oppG: opp, diff: own - opp };
+    });
+    if (!games.length) return failBox(el, 'Noch keine Spiele gespielt.');
+    const W = el.clientWidth || 360, bh = 26, H = games.length * bh + 24;
+    const svg = svgIn(el, W, H, 'Balkendiagramm: Tordifferenz je Spiel des gewählten Teams');
+    const labels = games.map((g) => `${M3.dateShort(g.date)} ${M3.short(g.opp)} (${g.home ? 'H' : 'A'})`);
+    const probe = svg.append('g').selectAll('text').data(labels).join('text').text((t) => t);
+    const lw = Math.min(W * 0.5, d3.max(probe.nodes(), (n) => n.getComputedTextLength()) + 10); probe.remove();
+    const m = { l: lw, r: 48 };
+    const max = Math.max(5, d3.max(games, (g) => Math.abs(g.diff)));
+    const x = d3.scaleLinear().domain([-max, max]).range([m.l, W - m.r]);
+    const yb = (i) => 8 + i * bh;
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H - 14).style('stroke', 'var(--cds-chart-axis)');
+    const row = svg.append('g').selectAll('g').data(games).join('g').attr('transform', (g, i) => `translate(0,${yb(i)})`);
+    row.append('text').attr('x', 0).attr('y', bh / 2).attr('dy', '.1em').text((g, i) => labels[i]);
+    row.append('rect').attr('x', (g) => Math.min(x(0), x(g.diff))).attr('width', (g) => Math.max(2, Math.abs(x(g.diff) - x(0)))).attr('y', 4).attr('height', bh - 10).attr('rx', 2)
+      .style('fill', (g) => g.diff > 0 ? 'var(--color-ok)' : g.diff < 0 ? 'var(--color-bad)' : 'var(--color-warn)');
+    row.append('text').attr('class', 'lbl-strong').attr('x', W).attr('text-anchor', 'end').attr('y', bh / 2).attr('dy', '.1em').text((g) => `${g.own}:${g.oppG}`);
+    styleAxis(svg.append('g').attr('transform', `translate(0,${H - 14})`).call(d3.axisBottom(x).ticks(5).tickSize(3).tickFormat((v) => (v > 0 ? '+' : '') + v)).call((g) => g.select('.domain').remove()));
+  });
+
+  // Torschützen
+  dash.draw('chartScorers', (el) => {
+    const r = dash.data('torschuetzen');
+    if (r.status === 'loading') return;
+    if (r.status !== 'ok' || !r.data.length) return failBox(el, 'Die Torschützen konnten nicht geladen werden.');
+    const top = r.data.slice(0, 12);
+    const W = el.clientWidth || 360, bh = 24, H = top.length * bh + 6;
+    const svg = svgIn(el, W, H, 'Balkendiagramm: die zwölf besten Torschützen der Liga');
+    const labels = top.map((p) => `${p.name} · ${M3.short(p.team)}`);
+    const probe = svg.append('g').selectAll('text').data(labels).join('text').attr('class', (t, i) => top[i].team === M3.team ? 'lbl-strong' : null).text((t) => t);
+    const lw = Math.min(W * 0.6, d3.max(probe.nodes(), (n) => n.getComputedTextLength()) + 10); probe.remove();
+    const x = d3.scaleLinear().domain([0, d3.max(top, (p) => p.goals)]).range([lw, W - 30]);
+    const tip = M3.tip(el);
+    const g = svg.append('g').selectAll('g').data(top).join('g').attr('transform', (p, i) => `translate(0,${i * bh})`);
+    g.append('text').attr('class', (p) => p.team === M3.team ? 'lbl-strong' : null).attr('y', bh / 2).attr('dy', '.1em').text((p, i) => labels[i]);
+    g.append('rect').attr('x', lw).attr('y', 4).attr('height', bh - 9).attr('rx', 2).attr('width', (p) => x(p.goals) - lw)
+      .style('fill', (p) => p.team === M3.team ? C0() : 'var(--cds-chart-muted)');
+    g.append('text').attr('class', 'lbl-strong').attr('x', (p) => x(p.goals) + 5).attr('y', bh / 2).attr('dy', '.1em').text((p) => p.goals);
+    g.append('rect').attr('width', W).attr('height', bh).attr('fill', 'transparent')
+      .on('mousemove touchstart', (ev, p) => tip.show(ev, [p.name + ' · ' + p.team, `${p.goals} Tore in ${p.games} Spielen (∅ ${M3.num1(p.perGame)})`]))
+      .on('mouseleave touchend', () => tip.hide());
+  });
+</script>

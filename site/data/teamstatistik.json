@@ -1,0 +1,12 @@
+[
+{"team": "HC Bremen II", "sevenAttempts": 31, "sevenGoals": 21, "sevenRate": 67.74, "suspensions": 10, "yellow": 2, "red": 0},
+{"team": "JSG Fredenbeck/Stade/Harsefeld", "sevenAttempts": 11, "sevenGoals": 10, "sevenRate": 90.91, "suspensions": 18, "yellow": 4, "red": 0},
+{"team": "mJSG Buxtehude/ Beckdorf", "sevenAttempts": 29, "sevenGoals": 21, "sevenRate": 72.41, "suspensions": 21, "yellow": 4, "red": 1},
+{"team": "MTV Braunschweig II", "sevenAttempts": 27, "sevenGoals": 19, "sevenRate": 70.37, "suspensions": 19, "yellow": 4, "red": 1},
+{"team": "Northeimer HC", "sevenAttempts": 21, "sevenGoals": 19, "sevenRate": 90.48, "suspensions": 21, "yellow": 4, "red": 0},
+{"team": "TSV Anderten", "sevenAttempts": 24, "sevenGoals": 20, "sevenRate": 83.33, "suspensions": 19, "yellow": 8, "red": 1},
+{"team": "TuS Vinnhorst", "sevenAttempts": 28, "sevenGoals": 21, "sevenRate": 75.0, "suspensions": 29, "yellow": 5, "red": 3},
+{"team": "TV Georgsmarienhütte", "sevenAttempts": 17, "sevenGoals": 14, "sevenRate": 82.35, "suspensions": 20, "yellow": 6, "red": 0},
+{"team": "TvdH Oldenburg", "sevenAttempts": 11, "sevenGoals": 9, "sevenRate": 81.82, "suspensions": 17, "yellow": 6, "red": 0},
+{"team": "VfL Hameln", "sevenAttempts": 36, "sevenGoals": 23, "sevenRate": 63.89, "suspensions": 21, "yellow": 4, "red": 1}
+]
