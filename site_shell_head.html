@@ -70,7 +70,13 @@
       }
     };
     const redrawAll = () => Object.keys(draws).forEach((n) => dash.draw(n));
-    const setStand = (txt) => { const a = document.getElementById('stand'), b = document.getElementById('stand-top'); if (a) a.textContent = txt; if (b) b.textContent = 'Stand: ' + txt; };
+    const setStand = (txt) => {
+      const a = document.getElementById('stand'), b = document.getElementById('stand-top'), c = document.getElementById('stand-age');
+      if (a) a.textContent = txt; if (b) b.textContent = txt;
+      const m = /(\d\d)\.(\d\d)\.(\d{4}), (\d\d):(\d\d)/.exec(txt);
+      if (c && m) { const t = new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]); const min = Math.round((Date.now() - t) / 6e4);
+        c.textContent = min < 60 ? `(vor ${Math.max(min, 1)} Min.)` : min < 1440 ? `(vor ${Math.round(min / 60)} Std.)` : `(vor ${Math.round(min / 1440)} ${Math.round(min / 1440) === 1 ? 'Tag' : 'Tagen'})`; }
+    };
     // lädt alle Daten (mit Umgehung des Browser-Caches) und zeichnet die Seite neu
     const loadAll = () => {
       const bust = '?t=' + Date.now();
