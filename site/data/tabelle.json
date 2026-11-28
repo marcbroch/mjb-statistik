@@ -1,12 +1,12 @@
 [
 {"rank": 1, "team": "mJSG Buxtehude/ Beckdorf", "games": 8, "w": 8, "d": 0, "l": 0, "gf": 279, "ga": 207, "diff": 72, "pts": 16, "ptsMinus": 0},
-{"rank": 2, "team": "TV Georgsmarienhütte", "games": 7, "w": 5, "d": 1, "l": 1, "gf": 210, "ga": 178, "diff": 32, "pts": 11, "ptsMinus": 3},
+{"rank": 2, "team": "TV Georgsmarienhütte", "games": 8, "w": 6, "d": 1, "l": 1, "gf": 242, "ga": 205, "diff": 37, "pts": 13, "ptsMinus": 3},
 {"rank": 3, "team": "TvdH Oldenburg", "games": 5, "w": 5, "d": 0, "l": 0, "gf": 143, "ga": 122, "diff": 21, "pts": 10, "ptsMinus": 0},
-{"rank": 4, "team": "TSV Anderten", "games": 6, "w": 3, "d": 1, "l": 2, "gf": 165, "ga": 155, "diff": 10, "pts": 7, "ptsMinus": 5},
-{"rank": 5, "team": "Northeimer HC", "games": 6, "w": 2, "d": 1, "l": 3, "gf": 166, "ga": 169, "diff": -3, "pts": 5, "ptsMinus": 7},
-{"rank": 6, "team": "TuS Vinnhorst", "games": 7, "w": 2, "d": 1, "l": 4, "gf": 197, "ga": 222, "diff": -25, "pts": 5, "ptsMinus": 9},
-{"rank": 7, "team": "HC Bremen II", "games": 6, "w": 2, "d": 0, "l": 4, "gf": 153, "ga": 187, "diff": -34, "pts": 4, "ptsMinus": 8},
-{"rank": 8, "team": "VfL Hameln", "games": 7, "w": 1, "d": 1, "l": 5, "gf": 196, "ga": 217, "diff": -21, "pts": 3, "ptsMinus": 11},
-{"rank": 9, "team": "MTV Braunschweig II", "games": 7, "w": 1, "d": 0, "l": 6, "gf": 186, "ga": 214, "diff": -28, "pts": 2, "ptsMinus": 12},
-{"rank": 10, "team": "JSG Fredenbeck/Stade/Harsefeld", "games": 5, "w": 0, "d": 1, "l": 4, "gf": 119, "ga": 143, "diff": -24, "pts": 1, "ptsMinus": 9}
+{"rank": 4, "team": "TSV Anderten", "games": 7, "w": 4, "d": 1, "l": 2, "gf": 197, "ga": 179, "diff": 18, "pts": 9, "ptsMinus": 5},
+{"rank": 5, "team": "Northeimer HC", "games": 7, "w": 3, "d": 1, "l": 3, "gf": 188, "ga": 186, "diff": 2, "pts": 7, "ptsMinus": 7},
+{"rank": 6, "team": "VfL Hameln", "games": 8, "w": 2, "d": 1, "l": 5, "gf": 227, "ga": 244, "diff": -17, "pts": 5, "ptsMinus": 11},
+{"rank": 7, "team": "TuS Vinnhorst", "games": 8, "w": 2, "d": 1, "l": 5, "gf": 221, "ga": 254, "diff": -33, "pts": 5, "ptsMinus": 11},
+{"rank": 8, "team": "HC Bremen II", "games": 7, "w": 2, "d": 0, "l": 5, "gf": 180, "ga": 219, "diff": -39, "pts": 4, "ptsMinus": 10},
+{"rank": 9, "team": "MTV Braunschweig II", "games": 8, "w": 1, "d": 0, "l": 7, "gf": 213, "ga": 245, "diff": -32, "pts": 2, "ptsMinus": 14},
+{"rank": 10, "team": "JSG Fredenbeck/Stade/Harsefeld", "games": 6, "w": 0, "d": 1, "l": 5, "gf": 136, "ga": 165, "diff": -29, "pts": 1, "ptsMinus": 11}
 ]
