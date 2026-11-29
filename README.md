@@ -1,17 +1,14 @@
 # Regionalliga mJB Statistik
 
-Statistik-Website für die HVNB Regionalliga männliche B-Jugend 2026/27.
-
-- **Daten:** öffentliche nuLiga-Seiten des HVNB (Tabelle, Spielplan, Torschützen, 7-Meter, Teamstatistik).
-- **Aktualisierung:** automatisch jeden Sonntagabend und Montagvormittag (GitHub Actions, `.github/workflows/update.yml`). Manuell: Tab *Actions* → *Daten aktualisieren…* → *Run workflow*.
-- **Website:** `site/` wird über GitHub Pages veröffentlicht.
-
-## Aufbau
+Statistik-Website für die HVNB Regionalliga männliche B-Jugend 2026/27, Basis: TV Georgsmarienhütte.
+Live: https://marcbroch.github.io/mjb-statistik/
 
 | Datei | Zweck |
 | --- | --- |
-| `scraper.py` | holt die Daten von nuLiga und schreibt `site/data/*.json` (Spielernamen gekürzt) |
-| `dashboard/index.html` | Inhalt und Diagramme des Dashboards |
-| `site_shell_*.html`, `build.py` | bauen daraus die eigenständige Seite `site/index.html` |
+| `scraper.py` | holt Tabelle und Spielplan von nuLiga, zählt alle Spielerwerte aus den Spielberichten (PDF) aus und schreibt `site/data/*.json` |
+| `nuliga.py` | Hilfsfunktionen: Abruf, PDF-Auswertung, Vereinsspiele; Zwischenspeicher in `cache/` (nicht im Repository) |
+| `site/index.html` | die komplette Website (Diagramme mit d3, Prognose nach Maher-Poisson + Elo) |
+| `.github/workflows/update.yml` | automatische Aktualisierung am Wochenende und montags, danach Veröffentlichung über GitHub Pages |
 
-Lokal testen: `python3 scraper.py && python3 build.py && python3 -m http.server -d site`
+Lokal: `pip install pdfplumber && python3 scraper.py && python3 -m http.server -d site`
+Spielernamen werden gekürzt; die Seite ist für Suchmaschinen gesperrt.

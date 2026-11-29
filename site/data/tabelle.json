@@ -1,7 +1,7 @@
 [
-{"rank": 1, "team": "mJSG Buxtehude/ Beckdorf", "games": 8, "w": 8, "d": 0, "l": 0, "gf": 279, "ga": 207, "diff": 72, "pts": 16, "ptsMinus": 0},
+{"rank": 1, "team": "mJSG Buxtehude/ Beckdorf", "games": 9, "w": 8, "d": 0, "l": 1, "gf": 302, "ga": 235, "diff": 67, "pts": 16, "ptsMinus": 2},
 {"rank": 2, "team": "TV Georgsmarienhütte", "games": 8, "w": 6, "d": 1, "l": 1, "gf": 242, "ga": 205, "diff": 37, "pts": 13, "ptsMinus": 3},
-{"rank": 3, "team": "TvdH Oldenburg", "games": 5, "w": 5, "d": 0, "l": 0, "gf": 143, "ga": 122, "diff": 21, "pts": 10, "ptsMinus": 0},
+{"rank": 3, "team": "TvdH Oldenburg", "games": 6, "w": 6, "d": 0, "l": 0, "gf": 171, "ga": 145, "diff": 26, "pts": 12, "ptsMinus": 0},
 {"rank": 4, "team": "TSV Anderten", "games": 7, "w": 4, "d": 1, "l": 2, "gf": 197, "ga": 179, "diff": 18, "pts": 9, "ptsMinus": 5},
 {"rank": 5, "team": "Northeimer HC", "games": 7, "w": 3, "d": 1, "l": 3, "gf": 188, "ga": 186, "diff": 2, "pts": 7, "ptsMinus": 7},
 {"rank": 6, "team": "VfL Hameln", "games": 8, "w": 2, "d": 1, "l": 5, "gf": 227, "ga": 244, "diff": -17, "pts": 5, "ptsMinus": 11},

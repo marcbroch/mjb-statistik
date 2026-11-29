@@ -1,48 +1,38 @@
-"""HVNB Regionalliga mJB 2026/27 - Daten-Scraper fuer das Statistik-Dashboard.
+"""HVNB Regionalliga mJB 2026/27 - Datenabruf fuer die Statistik-Website.
 
-Holt Tabelle, Spielplan, Torschuetzen, 7m-Schuetzen und Teamstatistik von nuLiga
-(hvnb-handball.liga.nu) und schreibt sie als JSON-Dateien in den Ordner data/.
-Aufruf:  python3 scraper.py
-Spielernamen werden aus Datenschutzgruenden gekuerzt (Jugendliga): "F. Behrendt".
+Schreibt nach site/data/:
+  tabelle.json  Tabelle laut nuLiga
+  spiele.json   alle Spiele mit Ergebnis und Spielbericht-ID
+  spieler.json  jeder Spieler jeder Mannschaft, ausgezaehlt aus den offiziellen Spielberichten:
+                Einsaetze, Tore, 7m (Tore/Versuche), Zeitstrafen, Gelb, Rot, Trikotnummer und
+                weitere Mannschaften des Vereins, in denen er in dieser Saison auf dem Bogen stand
+  stand.json    Zeitpunkt des Abrufs
+Spielernamen werden gekuerzt ("F. Behrendt"). Aufruf: python3 scraper.py
 """
-import re, html, json, os, urllib.request, datetime
+import re, os, json, datetime
+from zoneinfo import ZoneInfo
+import nuliga
+from nuliga import fetch, clean, short, WA
 
-BASE = "https://hvnb-handball.liga.nu/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/"
 Q = "championship=HVNB+26%2F27&group=489124"   # Regionalliga MJB, Saison 26/27
+LEAGUE = "RL MJB"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site", "data")
-
-def get(path):
-    req = urllib.request.Request(BASE + path, headers={"User-Agent": "Mozilla/5.0 (privates Statistik-Dashboard)"})
-    return urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
-
-def clean(x):
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", x))).strip()
 
 def rows(page):
     out = []
     for tb in re.findall(r"<table.*?</table>", page, re.S):
         for r in re.findall(r"<tr.*?</tr>", tb, re.S):
-            out.append([clean(c) for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, re.S)])
+            out.append(([clean(c) for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, re.S)], r))
     return out
 
-def num(x):
-    x = (x or "").replace(",", ".").replace("%", "").strip()
-    try: return float(x) if "." in x else int(x)
-    except ValueError: return 0
-
-def short(n):
-    if "," in n:
-        last, first = [s.strip() for s in n.split(",", 1)]
-        return f"{first[:1]}. {last}"
-    return n
-
-def iso(d):  # 05.09.2026 -> 2026-09-05
+def iso(d):
     m = re.match(r"(\d\d)\.(\d\d)\.(\d{4})", d or "")
     return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else None
 
-# ---------- Tabelle
+# ---------- Tabelle (eine Seite)
+group_html = fetch(WA + "groupPage?" + Q)
 table = []
-for c in rows(get("groupPage?" + Q)):
+for c, _ in rows(group_html):
     if len(c) >= 10 and c[1].isdigit() and not c[0].isdigit(): c = c[1:]
     if len(c) >= 9 and c[0].isdigit() and ":" in c[6]:
         gf, ga = c[6].split(":"); pp, pm = c[8].split(":")
@@ -50,68 +40,75 @@ for c in rows(get("groupPage?" + Q)):
                           gf=int(gf), ga=int(ga), diff=int(c[7]), pts=int(pp), ptsMinus=int(pm)))
 teams = [t["team"] for t in table]
 
-def team_of(club):  # Vereinsname in Spielerlisten -> Mannschaftsname der Tabelle
-    if club in teams: return club
-    for t in teams:
-        if t.startswith(club) or club.startswith(t): return t
-    if "Haarentor" in club: return next((t for t in teams if "TvdH" in t), club)
-    return club
-
-# ---------- Spielplan (gesamt)
+# ---------- Spielplan mit Spielbericht-IDs (eine Seite)
 games, date = [], None
-for c in rows(get("groupPage?displayTyp=gesamt&displayDetail=meetings&" + Q)):
+for c, raw in rows(fetch(WA + "groupPage?displayTyp=gesamt&displayDetail=meetings&" + Q)):
     if len(c) < 7 or c[0] == "Tag": continue
-    tm = next((i for i, x in enumerate(c) if x in teams), None)   # Index Heimmannschaft
+    tm = next((i for i, x in enumerate(c) if x in teams), None)
     if tm is None or tm + 1 >= len(c) or c[tm + 1] not in teams: continue
     if iso(c[1]): date = iso(c[1])
     open_date = "offen" in " ".join(c[:2])
     time = c[2] if tm >= 5 else ""
-    res = c[tm + 2] if tm + 2 < len(c) else ""
-    m = re.match(r"^(\d+):(\d+)$", res)
-    played = bool(m) and res != "0:0"
-    games.append(dict(no=num(c[tm - 1]), date=None if open_date else date, time=time.replace(" v", ""),
-                      moved="v" in time.split(), home=c[tm], away=c[tm + 1],
+    m = re.match(r"^(\d+):(\d+)$", c[tm + 2] if tm + 2 < len(c) else "")
+    played = bool(m) and m.group(0) != "0:0"
+    rep = re.search(r"meetingReportHB&(?:amp;)?meeting=(\d+)", raw)
+    games.append(dict(no=int(c[tm - 1]) if c[tm - 1].isdigit() else 0, date=None if open_date else date,
+                      time=time.replace(" v", ""), home=c[tm], away=c[tm + 1],
                       homeGoals=int(m.group(1)) if played else None, awayGoals=int(m.group(2)) if played else None,
-                      played=played))
+                      played=played, report=rep.group(1) if rep and played else None))
 
-# ---------- Spielerranglisten
-def players(kind, cols):
-    out = []
-    for c in rows(get(f"groupMeetingStatistics?displayType={kind}&" + Q)):
-        if c and re.match(r"^\d+\.$", c[0]):
-            p = {k: (v if k in ("name", "club") else num(v)) for k, v in zip(cols, c[1:])}
-            p["name"] = short(p["name"]); p["team"] = team_of(p.pop("club"))
-            out.append(p)
-    return out
+# ---------- Spieler aus den Spielberichten der Liga
+players = {}   # (Mannschaft, voller Name) -> Werte
+league_meetings = set()
+for g in games:
+    if not g["report"]: continue
+    league_meetings.add(g["report"])
+    rep = nuliga.report(g["report"])
+    if not rep: continue
+    for side in ("Heim", "Gast"):
+        sec = rep.get(side)
+        if not sec or sec["team"] not in teams: continue
+        for p in sec["players"]:
+            q = players.setdefault((sec["team"], p["name"]), {"team": sec["team"], "name": short(p["name"]), "nrs": {},
+                    "games": 0, "goals": 0, "sevenGoals": 0, "sevenAttempts": 0, "suspensions": 0, "yellow": 0, "red": 0})
+            q["games"] += 1; q["nrs"][p["nr"]] = q["nrs"].get(p["nr"], 0) + 1
+            for k in ("goals", "sevenGoals", "sevenAttempts", "suspensions", "yellow", "red"): q[k] += p[k]
 
-scorers = players("playerGoals", ["name", "club", "goals", "games", "perGame"])
-sevens = players("playerSevenMeterGoals", ["name", "club", "goals", "attempts", "rate", "perGame"])
+# ---------- Weitere Mannschaften der Vereine (Herren, A-, B-, C-Jugend)
+also = {}      # (Mannschaft, voller Name) -> {Label: {games, goals}}
+today = datetime.date.today().strftime("%d.%m.%Y")
+for team, cid in nuliga.club_ids(group_html, teams).items():
+    all_cg = nuliga.club_games(cid, today)
+    side_of = nuliga.club_side(all_cg)
+    cg = [g for g in all_cg if g["meeting"] not in league_meetings and nuliga.relevant_league(g["league"])]
+    for g in cg:
+        rep = nuliga.report(g["meeting"])
+        if not rep: continue
+        sec = rep.get("Heim" if side_of.get(g["meeting"]) == "home" else "Gast")
+        if not sec: continue
+        label = f"{nuliga.league_label(g['league'])} ({sec['team']})"
+        for p in sec["players"]:
+            if (team, p["name"]) not in players: continue
+            o = also.setdefault((team, p["name"]), {}).setdefault(label, {"team": label, "games": 0, "goals": 0})
+            o["games"] += 1; o["goals"] += p["goals"]
 
-# ---------- Teamstatistik
-teamstats, cur = [], None
-for c in rows(get("groupMeetingStatistics?displayType=groupAndTeams&" + Q)):
-    if len(c) == 1 and "Spiele)" in c[0]:
-        name = re.sub(r"\s*\(\d+/\d+ Spiele\)", "", c[0])
-        cur = None if name.startswith("Gruppenstatistik") else {"team": name}
-        if cur: teamstats.append(cur)
-    elif cur and len(c) == 3 and c[0]:
-        key = {"7m-Versuche": "sevenAttempts", "7m-Tore": "sevenGoals", "7m-Trefferquote": "sevenRate",
-               "Zeitstrafen gesamt": "suspensions", "Gelbe Karten": "yellow", "Rote Karten": "red"}.get(c[0])
-        if key: cur[key] = num(c[1])
+spieler = []
+for key, q in players.items():
+    q["nr"] = max(q.pop("nrs").items(), key=lambda kv: kv[1])[0]
+    q["sevenMissed"] = q["sevenAttempts"] - q["sevenGoals"]
+    q["alsoPlays"] = sorted(also.get(key, {}).values(), key=lambda o: -o["games"])
+    spieler.append(q)
+spieler.sort(key=lambda q: (-q["goals"], q["team"], q["name"]))
 
+# ---------- Schreiben
 os.makedirs(OUT, exist_ok=True)
-# ---------- Gegner-Scouting (naechste Gegner des Heimteams)
-import scout
-HOME_TEAM = "TV Georgsmarienhütte"
-scouting = scout.scout(HOME_TEAM, games, get("groupPage?" + Q), n_opp=2)
-
-for name, data in [("scouting", scouting), ("tabelle", table), ("spiele", games), ("torschuetzen", scorers),
-                   ("siebenmeter", sevens), ("teamstatistik", teamstats)]:
+for old in ("torschuetzen", "siebenmeter", "teamstatistik", "scouting"):
+    p = os.path.join(OUT, old + ".json")
+    if os.path.exists(p): os.remove(p)
+for name, data in [("tabelle", table), ("spiele", games), ("spieler", spieler)]:
     with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
         f.write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in data) + "\n]\n")
-from zoneinfo import ZoneInfo
 now = datetime.datetime.now(ZoneInfo("Europe/Berlin"))
-with open(os.path.join(OUT, "stand.json"), "w", encoding="utf-8") as f:
-    json.dump({"updated": now.strftime("%d.%m.%Y, %H:%M Uhr")}, f)
-print(datetime.datetime.now().strftime("%d.%m.%Y %H:%M"), "-", len(table), "Teams,",
-      sum(g["played"] for g in games), "/", len(games), "Spiele gespielt,", len(scorers), "Torschuetzen")
+json.dump({"updated": now.strftime("%d.%m.%Y, %H:%M Uhr")}, open(os.path.join(OUT, "stand.json"), "w", encoding="utf-8"))
+print(now.strftime("%d.%m.%Y %H:%M"), "-", len(table), "Teams,", sum(g["played"] for g in games), "/", len(games),
+      "Spiele gespielt,", len(spieler), "Spieler,", sum(1 for s in spieler if s["alsoPlays"]), "mit weiteren Mannschaften")

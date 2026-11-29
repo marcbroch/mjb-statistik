@@ -8,1354 +8,841 @@
 <title>Regionalliga mJB Statistik</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <style>
-  /* Tokens: Hallenblau als Akzent, Ball-Orange als Signal, dunkles Hero in beiden Themes */
+  /* Farblogik: Blau = angezeigte Mannschaft, Orange = nächste Gegner, Grau = übrige Liga.
+     Layout: dunkles Hallen-Hero, darunter drei Bänder (Unser Team, Nächste Gegner, Liga). */
   :root {
-    --color-fg: #0f1b2a; --color-fg-muted: #586678; --color-bg: #eef2f7; --color-panel: #ffffff; --color-border-line: #dbe2ec;
-    --color-ok: #17924f; --color-warn: #d18e0e; --color-bad: #d23b30; --accent: #1557c0; --on-accent: #ffffff; --ball: #ff7a1a;
-    --chip: #f1f4f9; --shadow: 0 10px 28px rgba(15, 27, 42, .10); --ease: cubic-bezier(.2, .8, .2, 1);
-    --hero-0: #050d1a; --hero-1: #0a1f3d; --hero-2: #14438a; --hero-fg: #f4f7fb; --hero-muted: #a9b8cc; --hero-line: rgba(255,255,255,.16);
-    --hero-card: rgba(255,255,255,.07); --hero-card-line: rgba(255,255,255,.14); --hero-chip: rgba(255,255,255,.12);
-    --cds-chart-muted: #bcc6d3; --cds-chart-grid: #e7ecf2; --cds-chart-axis: #c5cfdb; --cds-chart-reference: #8795a6;
-    --cds-text-secondary: #586678; --cds-surface-popover: #ffffff; --cds-border: #d3dbe5; --cds-shadow-popover: 0 8px 24px rgba(15,27,42,.16);
-    --font-anthropic-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --font-anthropic-serif: "Space Grotesk", "Inter", system-ui, sans-serif;
+    --bg: #eef2f7; --panel: #ffffff; --fg: #0f1b2a; --muted: #586678; --line: #dbe2ec; --chip: #f1f4f9;
+    --ok: #17924f; --warn: #c98a0c; --bad: #d23b30;
+    --team: #1557c0; --team-soft: rgba(21, 87, 192, .10); --team-ink: #ffffff;
+    --opp: #d9480f; --opp-soft: rgba(217, 72, 15, .08); --opp-band: #fff6f0; --opp-ink: #ffffff;
+    --c-muted: #bcc6d3; --c-grid: #e7ecf2; --c-axis: #c5cfdb; --c-ref: #8795a6;
+    --pop-bg: #ffffff; --pop-line: #d3dbe5; --shadow: 0 10px 28px rgba(15, 27, 42, .10); --ease: cubic-bezier(.2, .8, .2, 1);
+    --hero-0: #050d1a; --hero-1: #0a1f3d; --hero-2: #14438a; --hero-fg: #f4f7fb; --hero-muted: #a9b8cc;
+    --hero-line: rgba(255, 255, 255, .15); --hero-card: rgba(255, 255, 255, .07); --hero-card-line: rgba(255, 255, 255, .14); --hero-chip: rgba(255, 255, 255, .12);
+    --hero-team: #8cbcff; --hero-opp: #ff9a5c;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --display: "Space Grotesk", "Inter", system-ui, sans-serif;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --color-fg: #e8eef6; --color-fg-muted: #98a6b8; --color-bg: #0a1018; --color-panel: #121b27; --color-border-line: #223042;
-      --color-ok: #34c174; --color-warn: #f0b43c; --color-bad: #f0645a; --accent: #4f93f5; --on-accent: #06101f; --ball: #ff8a33;
-      --chip: #182334; --shadow: 0 10px 28px rgba(0,0,0,.45);
-      --cds-chart-muted: #3f4e62; --cds-chart-grid: #1a2534; --cds-chart-axis: #33435a; --cds-chart-reference: #7d8ca0;
-      --cds-text-secondary: #98a6b8; --cds-surface-popover: #172232; --cds-border: #2c3b50; --cds-shadow-popover: 0 8px 24px rgba(0,0,0,.55);
+      --bg: #0a1018; --panel: #121b27; --fg: #e8eef6; --muted: #98a6b8; --line: #223042; --chip: #182334;
+      --ok: #34c174; --warn: #f0b43c; --bad: #f0645a;
+      --team: #5b9bf5; --team-soft: rgba(91, 155, 245, .15); --team-ink: #06101f;
+      --opp: #ff8a3d; --opp-soft: rgba(255, 138, 61, .12); --opp-band: #1a1410; --opp-ink: #1a0b02;
+      --c-muted: #3f4e62; --c-grid: #1a2534; --c-axis: #33435a; --c-ref: #7d8ca0;
+      --pop-bg: #172232; --pop-line: #2c3b50; --shadow: 0 10px 28px rgba(0, 0, 0, .45);
       color-scheme: dark;
     }
   }
+  * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: 15px; line-height: 1.45; padding-bottom: max(32px, env(safe-area-inset-bottom, 0px)); overflow-x: clip; }
-  .dash-select { font: inherit; font-size: 14px; color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 10px; padding: 7px 10px; min-height: 38px; }
-  .dash-select:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .dash-skeleton { color: transparent !important; background: var(--chip); border-radius: 6px; min-width: 2.5em; display: inline-block; }
-  .mjb-hero .dash-skeleton { background: var(--hero-chip); }
-  a { color: var(--accent); }
-  .site-foot { max-width: 1180px; margin: 28px auto 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); font-size: 12.5px; color: var(--color-fg-muted); display: grid; gap: 4px; }
-</style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-<script>
-  // Kleiner Ersatz für die Dashboard-Laufzeit: lädt die JSON-Dateien und zeichnet die Seite.
-  (function () {
-    const files = ['tabelle', 'spiele', 'torschuetzen', 'siebenmeter', 'teamstatistik', 'scouting'];
-    const DATA = {}, STATUS = {}, calcs = {}, draws = {}, cache = {};
-    files.forEach((f) => STATUS[f] = 'loading');
-    window.dash = {
-      colors: ['var(--accent)', 'var(--color-warn)'],
-      calc(id, o) { calcs[id] = o; },
-      loader() {}, setLink() {}, params: () => ({}), setParams() {}, resetParams() {}, onData(fn) { fn(); },
-      data(id) {
-        if (id in STATUS) return { status: STATUS[id], data: STATUS[id] === 'ok' ? DATA[id] : [] };
-        const c = calcs[id];
-        if (!c) return { status: 'missing', data: [] };
-        const ins = c.inputs.map((i) => this.data(i));
-        const bad = ins.find((r) => r.status !== 'ok');
-        if (bad) return { status: bad.status, data: null };
-        if (!cache[id]) { try { cache[id] = { status: 'ok', data: c.fn(...ins.map((r) => r.data)) }; } catch (e) { console.error(e); cache[id] = { status: 'error', data: null }; } }
-        return cache[id];
-      },
-      draw(name, fn) {
-        if (fn) { draws[name] = fn; return; }
-        document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => { try { draws[name](el); } catch (e) { console.error(name, e); } });
-      }
-    };
-    const redrawAll = () => Object.keys(draws).forEach((n) => dash.draw(n));
-    const setStand = (txt) => {
-      const a = document.getElementById('stand'), b = document.getElementById('stand-top'), c = document.getElementById('stand-age');
-      if (a) a.textContent = txt; if (b) b.textContent = txt;
-      const m = /(\d\d)\.(\d\d)\.(\d{4}), (\d\d):(\d\d)/.exec(txt);
-      if (c && m) { const t = new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]); const min = Math.round((Date.now() - t) / 6e4);
-        c.textContent = min < 60 ? `(vor ${Math.max(min, 1)} Min.)` : min < 1440 ? `(vor ${Math.round(min / 60)} Std.)` : `(vor ${Math.round(min / 1440)} ${Math.round(min / 1440) === 1 ? 'Tag' : 'Tagen'})`; }
-    };
-    // lädt alle Daten (mit Umgehung des Browser-Caches) und zeichnet die Seite neu
-    const loadAll = () => {
-      const bust = '?t=' + Date.now();
-      const jobs = files.map((f) => fetch('data/' + f + '.json' + bust, { cache: 'no-store' })
-        .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then((d) => { DATA[f] = d; STATUS[f] = 'ok'; })
-        .catch(() => { if (STATUS[f] !== 'ok') STATUS[f] = 'error'; }));
-      jobs.push(fetch('data/stand.json' + bust, { cache: 'no-store' }).then((r) => r.json()).then((s) => setStand(s.updated)).catch(() => {}));
-      return Promise.all(jobs).then(() => { for (const k in cache) delete cache[k]; redrawAll(); });
-    };
-    window.siteRefresh = (btn) => {
-      const label = btn.textContent;
-      btn.disabled = true; btn.textContent = 'Wird geladen …';
-      loadAll().then(() => { btn.textContent = 'Aktualisiert ✓'; setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1800); });
-    };
-    window.addEventListener('DOMContentLoaded', () => {
-      redrawAll();
-      loadAll();
-      let w = window.innerWidth, t;
-      window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (window.innerWidth !== w) { w = window.innerWidth; redrawAll(); } }, 150); });
-    });
-  })();
-</script>
-</head>
-<body>
-<div id="dash-root">
-<style>
-  /* Layout: dunkles Hallen-Hero mit Spielfeldlinien, darunter eine Spalte mit Karten; Akzent Hallenblau, Signal Ball-Orange */
-  .mjb { font-variant-numeric: tabular-nums; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.45; overflow-x: clip; font-variant-numeric: tabular-nums; padding-bottom: max(28px, env(safe-area-inset-bottom, 0px)); }
+  button, select { font: inherit; }
+  a { color: var(--team); }
+  :focus-visible { outline: 2px solid var(--team); outline-offset: 2px; }
   .wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .mjb-main { display: grid; gap: clamp(28px, 5vw, 48px); padding-block: clamp(20px, 4vw, 36px) 8px; }
+  .muted { color: var(--muted); }
+  .note { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .is-team { color: var(--team); } .is-opp { color: var(--opp); }
 
   /* ---------- Hero */
-  .mjb-hero { position: relative; overflow: hidden; color: var(--hero-fg); background: radial-gradient(120% 140% at 85% 0%, var(--hero-2) 0%, var(--hero-1) 55%, var(--hero-0) 100%);
-    margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + clamp(22px, 5vw, 48px)); padding-bottom: clamp(22px, 5vw, 44px); }
-  .mjb-court { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .55; }
-  .mjb-court * { fill: none; stroke: var(--hero-line); stroke-width: 1.4; }
-  .hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(18px, 4vw, 40px); align-items: end; }
-  .hero-main { display: grid; gap: 10px; min-width: 0; }
-  .mjb-eyebrow { margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--hero-muted); }
-  .mjb-title { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 500; font-size: clamp(30px, 6.5vw, 56px); line-height: 1.02; letter-spacing: -.02em; text-wrap: balance; }
-  .hero-rank { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-  .hero-rank .big { font-family: var(--font-anthropic-serif); font-size: clamp(64px, 14vw, 120px); line-height: .9; font-weight: 500; letter-spacing: -.04em; color: var(--ball); }
-  .hero-rank .cap { font-size: 13px; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .1em; }
-  .hero-rank .trend { font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--hero-chip); }
-  .mjb-lead { margin: 0; max-width: 58ch; line-height: 1.5; color: var(--hero-fg); opacity: .92; }
-  .mjb-lead b { font-weight: 600; }
-  .mjb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
-  .mjb-btn { font: inherit; font-size: 13px; font-weight: 600; color: var(--hero-1); background: var(--hero-fg); border: 0; border-radius: 99px; padding: 9px 16px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; transition: transform .15s var(--ease), box-shadow .15s var(--ease); min-height: 40px; }
-  .mjb-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
-  .mjb-btn:disabled { opacity: .7; cursor: progress; transform: none; }
-  .mjb-btn:focus-visible { outline: 2px solid var(--ball); outline-offset: 2px; }
-  .mjb-refresh { display: grid; justify-items: start; gap: 10px; margin-top: 2px; }
-  .mjb-upd { margin: 0; display: grid; gap: 3px; font-size: 12.5px; line-height: 1.4; }
-  .mjb-upd div { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 8px; }
-  .mjb-upd dt { color: var(--hero-muted); }
-  .mjb-upd dd { margin: 0; color: var(--hero-fg); }
-  #stand-age { color: var(--hero-muted); }
-  .mjb-pick { flex: 0 1 360px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .08em; min-width: 0; max-width: 100%; }
-  .mjb-pick .dash-select { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--hero-fg); background-color: var(--hero-chip); border-color: var(--hero-card-line); border-radius: 99px; padding: 8px 14px; min-width: 0; max-width: 100%; flex: 1 1 auto; width: 100%; }
-  .mjb-pick .dash-select option { color: #0f1b2a; background: #fff; }
+  .hero { position: relative; overflow: hidden; color: var(--hero-fg); background: radial-gradient(120% 140% at 85% 0%, var(--hero-2) 0%, var(--hero-1) 55%, var(--hero-0) 100%);
+    padding-top: calc(env(safe-area-inset-top, 0px) + clamp(20px, 5vw, 44px)); padding-bottom: clamp(22px, 5vw, 40px); }
+  .court { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .55; }
+  .court * { fill: none; stroke: var(--hero-line); stroke-width: 1.4; }
+  .hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(18px, 4vw, 40px); align-items: end; }
+  .hero-main { display: grid; gap: 12px; min-width: 0; }
+  .eyebrow { margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--hero-muted); }
+  .pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pick label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--hero-muted); }
+  .pick select { flex: 0 1 340px; min-width: 0; max-width: 100%; font-weight: 600; color: var(--hero-fg); background-color: var(--hero-chip); border: 1px solid var(--hero-card-line); border-radius: 99px; padding: 9px 14px; }
+  .pick select option { color: #0f1b2a; background: #fff; }
+  h1 { margin: 0; font-family: var(--display); font-weight: 500; font-size: clamp(30px, 6.5vw, 56px); line-height: 1.02; letter-spacing: -.02em; text-wrap: balance; }
+  .rank-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .rank-big { font-family: var(--display); font-size: clamp(64px, 14vw, 116px); line-height: .9; font-weight: 500; letter-spacing: -.04em; color: var(--hero-team); }
+  .rank-cap { font-size: 13px; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .1em; }
+  .trend { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: var(--hero-chip); }
+  .lead { margin: 0; max-width: 58ch; line-height: 1.5; opacity: .93; }
+  .refresh { display: grid; justify-items: start; gap: 10px; }
+  .btn { font-size: 13px; font-weight: 600; color: var(--hero-1); background: var(--hero-fg); border: 0; border-radius: 99px; padding: 9px 16px; min-height: 40px; cursor: pointer; transition: transform .15s var(--ease), box-shadow .15s var(--ease); }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+  .btn:disabled { opacity: .7; cursor: progress; transform: none; }
+  .upd { margin: 0; display: grid; gap: 3px; font-size: 12.5px; line-height: 1.4; }
+  .upd div { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 8px; }
+  .upd dt { color: var(--hero-muted); } .upd dd { margin: 0; }
+  .last { min-width: 0; background: var(--hero-card); border: 1px solid var(--hero-card-line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .last-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--hero-muted); }
+  .res-chip { font-weight: 700; letter-spacing: .06em; padding: 2px 10px; border-radius: 99px; color: #fff; }
+  .res-chip.S { background: var(--ok); } .res-chip.N { background: var(--bad); } .res-chip.U { background: var(--warn); }
+  .score-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; }
+  .score-row .t { font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+  .score-row .t.b { text-align: right; }
+  .score { font-family: var(--display); font-size: clamp(34px, 8vw, 48px); font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
+  .score .sep { opacity: .5; margin: 0 4px; }
+  .hero .t.me { color: var(--hero-team); } .hero .t.op { color: var(--hero-opp); }
+  .last-cap { font-size: 12px; color: var(--hero-muted); text-align: center; }
+  .last-form { display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 12px; color: var(--hero-muted); }
+  .last-next { color: var(--hero-fg); font-weight: 600; font-size: 13px; text-decoration: none; border-bottom: 1px solid var(--hero-muted); justify-self: start; }
+  .last-next b { color: var(--hero-opp); font-weight: 600; }
 
-  .hero-next { min-width: 0; background: var(--hero-card); border: 1px solid var(--hero-card-line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-  .hn-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--hero-muted); }
-  .hn-count { color: var(--ball); font-weight: 700; letter-spacing: .04em; }
-  .hn-teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; }
-  .hn-team { font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
-  .hn-team.b { text-align: right; }
-  .hn-score { font-family: var(--font-anthropic-serif); font-size: clamp(34px, 8vw, 46px); font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
-  .hn-score .sep { opacity: .5; margin: 0 4px; }
-  .hn-cap { font-size: 12px; color: var(--hero-muted); text-align: center; }
-  .hn-link { color: var(--hero-fg); font-weight: 600; font-size: 13px; text-decoration: none; justify-self: start; border-bottom: 1px solid var(--hero-muted); }
-  .hn-link:hover { border-color: var(--hero-fg); }
-  .hn-res { font-weight: 700; letter-spacing: .06em; padding: 2px 10px; border-radius: 99px; color: #fff; }
-  .hn-res.S { background: var(--color-ok); } .hn-res.N { background: var(--color-bad); } .hn-res.U { background: var(--color-warn); }
-  .hn-team.me { color: var(--ball); }
-  @media (max-width: 420px) { .hn-team { font-size: 14px; } }
-  .hn-form { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--hero-muted); }
-
-  /* Wahrscheinlichkeitsbalken (auch im Vergleich) */
-  .mjb-prob { display: grid; gap: 6px; }
-  .mjb-prob .bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--cds-chart-grid); }
-  .mjb-prob .bar i { display: block; height: 100%; transition: width .9s var(--ease); }
-  .mjb-prob .bar .w { background: #4f93f5; } .mjb-prob .bar .d { background: #9aa8ba; } .mjb-prob .bar .l { background: var(--ball); }
-  .mjb-prob .lg { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
-  .mjb-prob .lg b { font-family: var(--font-anthropic-serif); font-size: 16px; font-weight: 500; }
-  .mjb-hero .mjb-prob .bar { background: var(--hero-chip); }
-  .mjb-hero .mjb-prob .lg span { color: var(--hero-muted); }
-  .mjb-hero .mjb-prob .lg b { color: var(--hero-fg); }
-
-  /* ---------- Bereichsnavigation */
-  .mjb-nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--color-bg) 86%, transparent); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--color-border-line); }
+  /* ---------- Navigation */
+  .nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
   .nav-in { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-block: 10px; }
   .nav-in::-webkit-scrollbar { display: none; }
-  .nav-in a { flex: 0 0 auto; text-decoration: none; color: var(--color-fg); font-size: 13.5px; font-weight: 600; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--color-border-line); background: var(--color-panel); transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease); }
-  .nav-in a:hover { border-color: var(--accent); }
-  .nav-in a.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .nav-in a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .nav-in a { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; color: var(--fg); font-size: 13.5px; font-weight: 600; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease); }
+  .nav-in a i { width: 9px; height: 9px; border-radius: 50%; background: var(--c-ref); }
+  .nav-in a[href="#team"] i { background: var(--team); } .nav-in a[href="#gegner"] i { background: var(--opp); }
+  .nav-in a.on { color: var(--panel); background: var(--fg); border-color: var(--fg); }
+  .nav-in a[href="#team"].on { background: var(--team); border-color: var(--team); color: var(--team-ink); }
+  .nav-in a[href="#gegner"].on { background: var(--opp); border-color: var(--opp); color: var(--opp-ink); }
+  .nav-in a.on i { background: currentColor; }
 
-  /* ---------- Abschnitte */
-  .mjb-sec { display: grid; gap: 12px; min-width: 0; align-content: start; scroll-margin-top: 70px; }
-  .mjb-sec > h2, .mjb-h2 { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 500; font-size: clamp(21px, 3.6vw, 27px); letter-spacing: -.01em; text-wrap: balance; display: flex; align-items: center; gap: 10px; }
-  .mjb-sec > h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ball); flex: 0 0 auto; }
-  .mjb-note { font-size: 13px; color: var(--color-fg-muted); margin: 0; line-height: 1.5; }
-  .mjb-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 16px; padding: clamp(14px, 3vw, 20px); min-width: 0; }
+  /* ---------- Bänder */
+  .band { padding-block: clamp(26px, 5vw, 44px); scroll-margin-top: 58px; }
+  .band-in { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  .band-in > *, .card > * { min-width: 0; }
+  .band-opp { background: var(--opp-band); border-top: 4px solid var(--opp); border-bottom: 1px solid var(--line); }
+  .band-team { border-top: 4px solid var(--team); }
+  .band-liga { border-top: 4px solid var(--c-ref); }
+  .band-head { display: grid; gap: 6px; }
+  .tag { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 4px 10px; border-radius: 99px; }
+  .tag.team { background: var(--team); color: var(--team-ink); } .tag.opp { background: var(--opp); color: var(--opp-ink); } .tag.liga { background: var(--chip); color: var(--muted); border: 1px solid var(--line); }
+  h2 { margin: 0; font-family: var(--display); font-weight: 500; font-size: clamp(23px, 4vw, 31px); letter-spacing: -.01em; text-wrap: balance; }
+  h3 { margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
+  h4 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: clamp(14px, 3vw, 20px); min-width: 0; display: grid; gap: 12px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+  .band-team .card.accent { box-shadow: inset 4px 0 0 var(--team); }
+  .band-opp .card { border-color: color-mix(in srgb, var(--opp) 25%, var(--line)); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 16px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
 
   /* ---------- Kennzahlen */
-  .mjb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 12px; scroll-margin-top: 70px; }
-  .mjb-kpi { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; position: relative; overflow: hidden; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
-  .mjb-kpi::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); opacity: .85; }
-  .mjb-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
-  .mjb-kpi-label { font-size: 12px; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .06em; }
-  .mjb-kpi-value { font-family: var(--font-anthropic-serif); font-weight: 500; font-size: clamp(26px, 5vw, 34px); line-height: 1.05; min-height: 1.05em; }
-  .mjb-kpi-sub { font-size: 12.5px; color: var(--color-fg-muted); min-height: 1.2em; overflow-wrap: anywhere; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; position: relative; overflow: hidden; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+  .kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--team); }
+  .kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .kpi .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .kpi .v { font-family: var(--display); font-weight: 500; font-size: clamp(26px, 5vw, 34px); line-height: 1.05; color: var(--team); }
+  .kpi .s { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 
-  /* ---------- Nächste Spiele (wischbare Karten) */
-  .mjb-next { list-style: none; margin: 0; padding: 2px 2px 8px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(190px, 1fr); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
-  .mjb-next li { scroll-snap-align: start; position: relative; display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--color-panel); border: 1px solid var(--color-border-line); transition: transform .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease); }
-  .mjb-next li:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
-  .mjb-next li.is-sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .mjb-next .d { color: var(--color-fg-muted); font-size: 12.5px; order: 1; }
-  .mjb-next .o { min-width: 0; overflow-wrap: anywhere; font-weight: 600; order: 2; color: var(--color-fg-muted); font-size: 13px; }
-  .mjb-next .ha { order: 3; justify-self: start; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--color-fg); }
-  .mjb-opp { display: block; font: inherit; font-size: 15.5px; font-weight: 600; color: var(--color-fg); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
-  .mjb-opp::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
-  .mjb-opp:focus-visible { outline: none; }
-  .mjb-next li:has(.mjb-opp:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* ---------- Gegner-Auswahl */
+  .opps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+  .opp-tab { text-align: left; color: var(--fg); background: var(--panel); border: 1px solid color-mix(in srgb, var(--opp) 30%, var(--line)); border-radius: 16px; padding: 12px 16px; cursor: pointer; display: grid; gap: 3px; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+  .opp-tab:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .opp-tab .k { font-size: 12px; color: var(--muted); }
+  .opp-tab .v { font-family: var(--display); font-weight: 500; font-size: 20px; color: var(--opp); }
+  .opp-tab.on { background: var(--opp); border-color: var(--opp); color: var(--opp-ink); }
+  .opp-tab.on .k, .opp-tab.on .v { color: var(--opp-ink); }
 
-  /* ---------- Vergleich + Prognose */
-  .mjb-cmp { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 18px; padding: clamp(14px, 3vw, 22px); display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); min-width: 0; scroll-margin-top: 70px; }
-  .mjb-cmp > * { min-width: 0; }
-  .mjb-cmp h3 { margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
-  .mjb-cmp h4 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .07em; }
-  .mjb-progn { border-radius: 14px; padding: 16px; background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); color: var(--hero-fg); display: grid; gap: 12px; }
-  .mjb-progn h4 { color: var(--hero-muted); margin: 0; }
-  .mjb-progn .tip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
-  .mjb-progn .tip .t { font-weight: 600; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; line-height: 1.2; }
-  .mjb-progn .tip .t.b { text-align: right; }
-  .mjb-progn .score { font-family: var(--font-anthropic-serif); font-size: clamp(38px, 9vw, 54px); font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
-  .mjb-progn .score .sep { opacity: .5; margin: 0 4px; }
-  .mjb-progn .meta { font-size: 12.5px; color: var(--hero-muted); line-height: 1.5; }
-  .mjb-progn .bar { background: var(--hero-chip); }
-  .mjb-progn .lg span { color: var(--hero-muted); }
-  .mjb-progn details { font-size: 12.5px; color: var(--hero-muted); }
-  .mjb-progn summary { cursor: pointer; color: var(--hero-fg); font-weight: 600; }
-  .mjb-progn details p { margin: 6px 0 0; line-height: 1.55; }
-  .mjb-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
-  .mjb-vs .a { text-align: right; } .mjb-vs .b { text-align: left; }
-  .mjb-vs .tn { font-weight: 600; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
-  .mjb-vs .mid { font-size: 12px; color: var(--color-fg-muted); text-align: center; }
-  .mjb-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 6.8rem minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; }
-  .mjb-mrow .lab { text-align: center; font-size: 12px; color: var(--color-fg-muted); line-height: 1.2; }
-  .mjb-mrow .side { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .mjb-mrow .side.a { flex-direction: row-reverse; }
-  .mjb-mrow .bar { height: 8px; border-radius: 4px; background: var(--cds-chart-muted); flex: 0 0 auto; transition: width .8s var(--ease); }
-  .mjb-mrow .win .bar { background: var(--color-ok); }
-  .mjb-mrow .win .val { font-weight: 700; }
-  .mjb-res { white-space: nowrap; font-weight: 600; }
-  .mjb-res.S { color: var(--color-ok); } .mjb-res.N { color: var(--color-bad); } .mjb-res.U { color: var(--color-warn); }
-  .mjb-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-  .mjb-two ol { margin: 0; padding-left: 1.2em; line-height: 1.6; }
+  /* ---------- Prognose */
+  .progn { border-radius: 18px; padding: clamp(14px, 3vw, 20px); background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); color: var(--hero-fg); display: grid; gap: 12px; min-width: 0; }
+  .progn h4 { color: var(--hero-muted); margin: 0; }
+  .progn .score { font-size: clamp(38px, 9vw, 54px); }
+  .progn .meta { margin: 0; font-size: 12.5px; color: var(--hero-muted); line-height: 1.5; }
+  .progn details { font-size: 12.5px; color: var(--hero-muted); }
+  .progn summary { cursor: pointer; color: var(--hero-fg); font-weight: 600; }
+  .progn details p { margin: 6px 0 0; line-height: 1.55; }
+  .prob { display: grid; gap: 6px; }
+  .prob .bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--hero-chip); }
+  .prob .bar i { display: block; height: 100%; transition: width .9s var(--ease); }
+  .prob .me { background: var(--hero-team); } .prob .dr { background: #8a97a8; } .prob .op { background: var(--hero-opp); }
+  .prob .lg { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--hero-muted); }
+  .prob .lg b { font-family: var(--display); font-size: 17px; font-weight: 500; color: var(--hero-fg); }
+  .prob .lg .me b { color: var(--hero-team); } .prob .lg .op b { color: var(--hero-opp); }
+  .prob .lg span { background: none; }
 
-  /* ---------- Scouting */
-  .mjb-scoutbox { display: grid; gap: 14px; min-width: 0; }
-  .mjb-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
-  .mjb-tab { font: inherit; text-align: left; color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 16px; padding: 12px 16px; cursor: pointer; display: grid; gap: 2px; transition: transform .2s var(--ease), box-shadow .2s var(--ease), background .2s var(--ease); }
-  .mjb-tab:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
-  .mjb-tab .k { font-size: 12px; color: var(--color-fg-muted); }
-  .mjb-tab .v { font-weight: 600; font-size: 18px; font-family: var(--font-anthropic-serif); }
-  .mjb-tab.is-on { background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); color: var(--hero-fg); border-color: transparent; }
-  .mjb-tab.is-on .k { color: var(--hero-muted); }
-  .mjb-tab:focus-visible, .mjb-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .mjb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: 8px; }
-  .mjb-facts .f { display: grid; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 12px; padding: 10px 12px; }
-  .mjb-facts .v { font-family: var(--font-anthropic-serif); font-size: 22px; font-weight: 500; }
-  .mjb-facts .k { font-size: 12px; color: var(--color-fg-muted); }
-  .mjb-tips { margin: 0; padding: 12px 14px 12px 32px; line-height: 1.6; border-radius: 12px; background: var(--chip); }
-  .mjb-sort { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; font-weight: inherit; }
-  .mjb-scout td.also { font-size: 12px; color: var(--color-fg-muted); white-space: normal; min-width: 12rem; }
-  .mjb-scout td.nm { font-weight: 600; }
-  .mjb-sortbar { display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--color-fg-muted); }
-  .mjb-pcards { display: none; list-style: none; margin: 0; padding: 0; gap: 8px; }
-  .mjb-pcard { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; }
-  .mjb-pcard .hd { display: flex; align-items: center; gap: 10px; }
-  .mjb-pcard .nr { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: var(--hero-1); color: var(--hero-fg); }
-  .mjb-pcard .nm { font-weight: 600; font-size: 15.5px; min-width: 0; overflow-wrap: anywhere; }
-  .mjb-pcard .crd { display: inline-flex; gap: 3px; }
-  .mjb-pcard .crd i { width: 10px; height: 14px; border-radius: 2px; }
-  .mjb-pcard .crd .yc { background: #f2c230; } .mjb-pcard .crd .rc { background: #d23b30; }
-  .mjb-pcard .gp { margin-left: auto; font-size: 12px; color: var(--color-fg-muted); white-space: nowrap; }
-  .mjb-pcard .st { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .mjb-pcard .st div { background: var(--chip); border-radius: 10px; padding: 6px 4px; text-align: center; display: grid; }
-  .mjb-pcard .st b { font-family: var(--font-anthropic-serif); font-size: 18px; font-weight: 500; }
-  .mjb-pcard .st span { font-size: 10px; line-height: 1.2; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; }
-  .mjb-pcard .st .hot { background: color-mix(in srgb, var(--ball) 18%, transparent); }
-  .mjb-pcard .also { font-size: 12.5px; color: var(--color-fg-muted); line-height: 1.45; }
+  /* ---------- Vergleich */
+  .vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+  .vs .a { text-align: right; } .vs .mid { font-size: 12px; color: var(--muted); text-align: center; }
+  .vs .tn { font-weight: 600; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+  .mrow { display: grid; grid-template-columns: minmax(0, 1fr) 6.8rem minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; }
+  .mrow .lab { text-align: center; font-size: 12px; color: var(--muted); line-height: 1.2; }
+  .mrow .side { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .mrow .side.a { flex-direction: row-reverse; }
+  .mrow .bar { height: 9px; border-radius: 5px; flex: 0 0 auto; opacity: .35; transition: width .8s var(--ease); }
+  .mrow .a .bar { background: var(--team); } .mrow .b .bar { background: var(--opp); }
+  .mrow .win .bar { opacity: 1; }
+  .mrow .val { white-space: nowrap; } .mrow .win .val { font-weight: 700; }
+  .mrow .win .val::after { content: " ✓"; font-size: 11px; } .mrow .a.win .val::after { content: ""; } .mrow .a.win .val::before { content: "✓ "; font-size: 11px; }
+  .res { white-space: nowrap; font-weight: 600; }
+  .res.S { color: var(--ok); } .res.N { color: var(--bad); } .res.U { color: var(--warn); }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+
+  /* ---------- Spielerlisten */
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: 8px; }
+  .facts div { display: grid; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .facts b { font-family: var(--display); font-size: 22px; font-weight: 500; color: var(--opp); }
+  .facts span { font-size: 12px; color: var(--muted); }
+  .tips { margin: 0; padding: 12px 14px 12px 32px; line-height: 1.6; border-radius: 12px; background: var(--opp-soft); }
+  .sortbar { display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .sortbar select { color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; min-height: 38px; }
+  .pcards { display: none; list-style: none; margin: 0; padding: 0; gap: 8px; }
+  .pcard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; }
+  .pcard .hd { display: flex; align-items: center; gap: 10px; }
+  .pcard .nr { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #fff; }
+  .pl-team .pcard .nr { background: var(--team); color: var(--team-ink); } .pl-opp .pcard .nr { background: var(--opp); color: var(--opp-ink); }
+  .pcard .nm { font-weight: 600; font-size: 15.5px; min-width: 0; overflow-wrap: anywhere; }
+  .pcard .crd { display: inline-flex; gap: 3px; }
+  .crd i { display: inline-block; width: 10px; height: 14px; border-radius: 2px; }
+  .crd .y { background: #f2c230; } .crd .r { background: #d23b30; }
+  .pcard .gp { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .pcard .st { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .pcard .st div { background: var(--chip); border-radius: 10px; padding: 6px 4px; text-align: center; display: grid; }
+  .pcard .st b { font-family: var(--display); font-size: 18px; font-weight: 500; }
+  .pcard .st span { font-size: 10px; line-height: 1.2; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .pl-team .pcard .st .hot { background: var(--team-soft); } .pl-opp .pcard .st .hot { background: var(--opp-soft); }
+  .pcards .more { justify-self: stretch; font-weight: 600; font-size: 14px; padding: 11px; border-radius: 12px; cursor: pointer; background: var(--panel); border: 1px dashed var(--line); color: var(--fg); }
+  .pl-team .more { color: var(--team); } .pl-opp .more { color: var(--opp); }
+  .pcard .also { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 
   /* ---------- Tabellen */
-  .mjb-tablewrap { overflow-x: auto; min-width: 0; border-radius: 14px; border: 1px solid var(--color-border-line); background: var(--color-panel); }
-  .mjb-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .mjb-table th { text-align: right; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--color-fg-muted); padding: 10px 10px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; background: var(--chip); }
-  .mjb-table td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
-  .mjb-table tbody tr:last-child td { border-bottom: 0; }
-  .mjb-table tbody tr { transition: background .15s var(--ease); }
-  .mjb-table tbody tr:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-  .mjb-table .l { text-align: left; }
-  .mjb-table td.tm { white-space: normal; }
-  .mjb-table td.tm .sn { display: none; }
-  .mjb-table tr.is-sel td { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
-  .mjb-zone-top td:first-child { box-shadow: inset 4px 0 0 var(--color-ok); }
-  .mjb-zone-low td:first-child { box-shadow: inset 4px 0 0 var(--color-bad); }
-  .mjb-form { display: inline-flex; gap: 3px; }
-  .mjb-form i { display: inline-block; width: 18px; height: 18px; border-radius: 5px; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; color: #fff; }
-  .mjb-form .S { background: var(--color-ok); } .mjb-form .U { background: var(--color-warn); } .mjb-form .N { background: var(--color-bad); }
+  .tw { overflow-x: auto; min-width: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+  .card .tw { border: 0; border-radius: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: right; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 10px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--chip); }
+  .card th { background: none; }
+  td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: color-mix(in srgb, var(--fg) 4%, transparent); }
+  .l { text-align: left; }
+  td.tm, td.wr, th.wr { white-space: normal; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; } td.tm .sn { display: none; }
+  td.also { font-size: 12px; color: var(--muted); white-space: normal; min-width: 12rem; }
+  td.nm { font-weight: 600; }
+  th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; text-transform: inherit; letter-spacing: inherit; }
+  tr.r-team td { background: var(--team-soft); font-weight: 600; } tr.r-team td:first-child { box-shadow: inset 4px 0 0 var(--team); }
+  tr.r-opp td { background: var(--opp-soft); } tr.r-opp td:first-child { box-shadow: inset 4px 0 0 var(--opp); }
+  .mini { display: inline-block; margin-left: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 1px 6px; border-radius: 99px; vertical-align: 1px; }
+  .mini.team { background: var(--team); color: var(--team-ink); } .mini.opp { background: var(--opp); color: var(--opp-ink); }
+  .form { display: inline-flex; gap: 3px; }
+  .form i { display: inline-block; width: 18px; height: 18px; border-radius: 5px; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; color: #fff; }
+  .form .S { background: var(--ok); } .form .U { background: var(--warn); } .form .N { background: var(--bad); }
 
   /* ---------- Diagramme */
-  .mjb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; scroll-margin-top: 70px; }
-  .mjb-grid > .mjb-sec { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 18px; padding: clamp(14px, 3vw, 20px); }
-  .mjb-grid > .mjb-sec > h2 { font-size: 19px; }
-  .mjb-grid .mjb-tablewrap { border: 0; border-radius: 0; background: none; }
-  .mjb-grid .mjb-table th { background: none; }
-  .mjb-chart { position: relative; width: 100%; min-height: 240px; }
-  .mjb-chart svg { display: block; overflow: visible; width: 100%; max-width: 100%; height: auto; }
-  .mjb-chart text { font-size: 12px; fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
-  .mjb-chart .lbl-strong { fill: var(--color-fg); font-weight: 600; }
-  .mjb-chart .domain, .mjb-chart .tick line { stroke: var(--cds-chart-axis); }
-  .mjb-chart .grid line { stroke: var(--cds-chart-grid); }
-  .mjb-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.45; white-space: nowrap; z-index: 2; }
-  .mjb-tip span { color: var(--cds-text-secondary); }
-  .mjb-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--color-fg-muted); }
-  .mjb-legend i { display: inline-block; width: 16px; height: 4px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
-  .mjb details#konzept { border-top: 1px solid var(--color-border-line); padding-top: 16px; }
-  .mjb summary { cursor: pointer; font-weight: 600; }
-  .mjb details ol { line-height: 1.6; max-width: 76ch; padding-left: 1.3em; }
+  .chart { position: relative; width: 100%; min-height: 220px; }
+  .chart svg { display: block; overflow: visible; width: 100%; height: auto; }
+  .chart text { font-size: 12px; fill: var(--muted); font-family: var(--sans); }
+  .chart .strong { fill: var(--fg); font-weight: 600; }
+  .chart .domain, .chart .tick line { stroke: var(--c-axis); }
+  .chart .grid line { stroke: var(--c-grid); }
+  .tip { position: absolute; pointer-events: none; background: var(--pop-bg); border: 1px solid var(--pop-line); box-shadow: var(--shadow); border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.45; white-space: nowrap; z-index: 2; }
+  .tip span { color: var(--muted); }
 
-  /* ---------- Bewegung (nur wenn erwünscht) */
+  footer { display: grid; gap: 10px; padding-top: 22px; font-size: 12.5px; color: var(--muted); }
+  footer details ol { line-height: 1.6; max-width: 80ch; padding-left: 1.3em; }
+  footer summary { cursor: pointer; font-weight: 600; color: var(--fg); }
+
+  /* ---------- Bewegung */
   @media (prefers-reduced-motion: no-preference) {
-    .mjb-main > *, .hero-main > *, .hero-next { animation: mjb-rise .6s var(--ease) both; }
-    .hero-main > *:nth-child(2) { animation-delay: .05s; } .hero-main > *:nth-child(3) { animation-delay: .1s; } .hero-main > *:nth-child(4) { animation-delay: .15s; }
-    .hero-next { animation-delay: .2s; }
-    .mjb-main > *:nth-child(2) { animation-delay: .08s; } .mjb-main > *:nth-child(3) { animation-delay: .14s; }
-    .mjb-court .ball { animation: mjb-ball 9s ease-in-out infinite; }
-    .anim-line { stroke-dasharray: 1; animation: mjb-line 1.3s var(--ease) both; }
-    .anim-grow { transform-box: fill-box; animation: mjb-grow .8s var(--ease) both; }
-    .anim-pop { transform-box: fill-box; transform-origin: center; animation: mjb-pop .5s var(--ease) both; }
+    .hero-main > *, .last { animation: rise .6s var(--ease) both; }
+    .hero-main > *:nth-child(2) { animation-delay: .04s; } .hero-main > *:nth-child(3) { animation-delay: .08s; } .hero-main > *:nth-child(4) { animation-delay: .12s; } .last { animation-delay: .18s; }
+    .court .ball { animation: ball 9s ease-in-out infinite; }
+    .a-line { stroke-dasharray: 1; animation: line 1.3s var(--ease) both; }
+    .a-grow { transform-box: fill-box; animation: grow .8s var(--ease) both; }
+    .a-pop { transform-box: fill-box; transform-origin: center; animation: pop .5s var(--ease) both; }
   }
-  @keyframes mjb-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-  @keyframes mjb-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-  @keyframes mjb-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-  @keyframes mjb-pop { from { transform: scale(0); } to { transform: scale(1); } }
-  @keyframes mjb-ball { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-60px, 26px); } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes ball { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-60px, 26px); } }
 
   /* ---------- Handy */
   @media (max-width: 760px) {
     .hero-grid { grid-template-columns: minmax(0, 1fr); align-items: start; }
-    .mjb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .mjb-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   }
   @media (max-width: 640px) {
-    .mjb-scoutbox .mjb-scout-wrap { display: none; }
-    .mjb-pcards { display: grid; }
-    .mjb-sortbar { display: flex; }
-    .mjb-table .x { display: none; }
-    .mjb-table td.tm .fn { display: none; } .mjb-table td.tm .sn { display: inline; }
-    .mjb-table { font-size: 13.5px; }
-    .mjb-table td, .mjb-table th { padding-left: 7px; padding-right: 7px; }
-    .mjb-form i { width: 15px; height: 15px; line-height: 15px; font-size: 9px; }
-    .mjb-two { grid-template-columns: minmax(0, 1fr); }
-    .mjb-mrow { grid-template-columns: minmax(0, 1fr) 5.6rem minmax(0, 1fr); }
+    .players .tw { display: none; } .pcards { display: grid; } .sortbar { display: flex; }
+    .x { display: none; }
+    td.tm .fn { display: none; } td.tm .sn { display: inline; } .mini .w { display: none; }
+    table { font-size: 13.5px; } td, th { padding-left: 7px; padding-right: 7px; }
+    .form i { width: 15px; height: 15px; line-height: 15px; font-size: 9px; }
+    .two { grid-template-columns: minmax(0, 1fr); }
+    .mrow { grid-template-columns: minmax(0, 1fr) 5.6rem minmax(0, 1fr); }
   }
   @media (max-width: 400px) {
-    .mjb-table td, .mjb-table th { padding-left: 5px; padding-right: 5px; }
-    .mjb-form { gap: 2px; }
-    .mjb-form i { width: 13px; height: 13px; line-height: 13px; font-size: 8px; border-radius: 3px; }
+    td, th { padding-left: 5px; padding-right: 5px; }
+    .form { gap: 2px; } .form i { width: 13px; height: 13px; line-height: 13px; font-size: 8px; border-radius: 3px; }
+    .score-row .t { font-size: 14px; }
   }
 </style>
-
-<div class="mjb">
-  <header class="mjb-hero" id="kopf">
-    <svg class="mjb-court" viewBox="0 0 800 400" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <rect x="20" y="24" width="1200" height="352"></rect>
-      <line x1="390" y1="24" x2="390" y2="376"></line>
-      <circle cx="390" cy="200" r="44"></circle>
-      <path d="M 800 80 A 120 120 0 0 0 800 320"></path>
-      <path d="M 800 25 A 175 175 0 0 0 800 375" stroke-dasharray="14 12"></path>
-      <line x1="660" y1="188" x2="660" y2="212"></line>
-      <circle class="ball" cx="600" cy="110" r="9"></circle>
-    </svg>
-    <div class="wrap hero-grid">
-      <div class="hero-main">
-        <p class="mjb-eyebrow">Regionalliga männliche B-Jugend · HVNB · 2026/27</p>
-        <h1 class="mjb-title" data-draw="heroTeam">TV Georgsmarienhütte</h1>
-        <div class="hero-rank"><span class="big" data-draw="heroRank">—</span><span class="cap">Tabellen&shy;platz</span><span class="trend" data-draw="kRankSub"></span></div>
-        <p class="mjb-lead"><b data-draw="leader" class="dash-skeleton">—</b> führt die Tabelle mit <b data-draw="leaderPts" class="dash-skeleton">—</b> Punkten an. <b data-draw="selName" class="dash-skeleton">—</b> steht auf Platz <b data-draw="selRankTxt" class="dash-skeleton">—</b> mit <b data-draw="selPtsTxt" class="dash-skeleton">—</b> Punkten.</p>
-        <div class="mjb-controls">
-          <label class="mjb-pick"><span>Mannschaft</span><select id="mjb-team" class="dash-select" data-draw="teamSel" aria-label="Mannschaft auswählen" data-source="tabelle"></select></label>
-        </div>
-        <div class="mjb-refresh">
-          <button type="button" class="mjb-btn" id="mjb-refresh">↻ Aktualisieren</button>
-          <dl class="mjb-upd" aria-label="Aktualisierung">
-            <div><dt>Datenstand</dt><dd><span id="stand-top">—</span> <span id="stand-age"></span></dd></div>
-            <div><dt>Modus</dt><dd>automatisch, Sa + So alle 2 Std. (13–23 Uhr) und Mo 11 Uhr</dd></div>
-            <div><dt>Nächster Lauf</dt><dd id="upd-next">—</dd></div>
-          </dl>
-        </div>
+</head>
+<body>
+<header class="hero" id="kopf">
+  <svg class="court" viewBox="0 0 800 400" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <rect x="20" y="24" width="1200" height="352"></rect>
+    <line x1="390" y1="24" x2="390" y2="376"></line>
+    <circle cx="390" cy="200" r="44"></circle>
+    <path d="M 800 80 A 120 120 0 0 0 800 320"></path>
+    <path d="M 800 25 A 175 175 0 0 0 800 375" stroke-dasharray="14 12"></path>
+    <line x1="660" y1="188" x2="660" y2="212"></line>
+    <circle class="ball" cx="600" cy="110" r="9"></circle>
+  </svg>
+  <div class="wrap hero-grid">
+    <div class="hero-main">
+      <p class="eyebrow">Regionalliga männliche B-Jugend · HVNB · 2026/27</p>
+      <div class="pick"><label for="team">Mannschaft</label><select id="team" aria-label="Mannschaft auswählen"></select></div>
+      <h1 id="teamName">TV Georgsmarienhütte</h1>
+      <div class="rank-row"><span class="rank-big" id="rank">–</span><span class="rank-cap">Tabellenplatz</span><span class="trend" id="trend" hidden></span></div>
+      <p class="lead" id="lead">Daten werden geladen …</p>
+      <div class="refresh">
+        <button type="button" class="btn" id="refresh">↻ Aktualisieren</button>
+        <dl class="upd" aria-label="Aktualisierung">
+          <div><dt>Datenstand</dt><dd><span id="stand">–</span> <span class="hm" id="age"></span></dd></div>
+          <div><dt>Modus</dt><dd>automatisch, Sa + So alle 2 Std. (13–23 Uhr) und Mo 11 Uhr</dd></div>
+          <div><dt>Nächster Lauf</dt><dd id="nextRun">–</dd></div>
+        </dl>
       </div>
-      <aside class="hero-next" data-draw="heroNext" aria-label="Letztes Spiel"></aside>
     </div>
-  </header>
+    <aside class="last" id="last" aria-label="Letztes Spiel"></aside>
+  </div>
+</header>
 
-  <nav class="mjb-nav" aria-label="Bereiche">
-    <div class="wrap nav-in">
-      <a href="#kennzahlen">Überblick</a>
-      <a href="#spielvorbereitung">Prognose</a>
-      <a href="#tabelle">Tabelle</a>
-      <a href="#statistik">Statistik</a>
-      <a href="#scouting">Scouting</a>
-    </div>
-  </nav>
+<nav class="nav" aria-label="Bereiche">
+  <div class="wrap nav-in">
+    <a href="#team"><i></i>Unser Team</a>
+    <a href="#gegner"><i></i>Nächste Gegner</a>
+    <a href="#liga"><i></i>Liga</a>
+  </div>
+</nav>
 
-  <main class="wrap mjb-main">
-    <section class="mjb-kpis" id="kennzahlen" aria-label="Kennzahlen der gewählten Mannschaft">
-      <div class="mjb-kpi"><span class="mjb-kpi-label">Punkte</span><span class="mjb-kpi-value dash-skeleton" data-draw="kPts"></span><span class="mjb-kpi-sub" data-draw="kPtsSub"></span></div>
-      <div class="mjb-kpi"><span class="mjb-kpi-label">Tore pro Spiel</span><span class="mjb-kpi-value dash-skeleton" data-draw="kGf"></span><span class="mjb-kpi-sub" data-draw="kGfSub"></span></div>
-      <div class="mjb-kpi"><span class="mjb-kpi-label">Gegentore pro Spiel</span><span class="mjb-kpi-value dash-skeleton" data-draw="kGa"></span><span class="mjb-kpi-sub" data-draw="kGaSub"></span></div>
-      <div class="mjb-kpi"><span class="mjb-kpi-label">7-Meter-Quote</span><span class="mjb-kpi-value dash-skeleton" data-draw="k7m"></span><span class="mjb-kpi-sub" data-draw="k7mSub"></span></div>
-      <div class="mjb-kpi"><span class="mjb-kpi-label">Bester Werfer</span><span class="mjb-kpi-value dash-skeleton" data-draw="kTop"></span><span class="mjb-kpi-sub" data-draw="kTopSub"></span></div>
-    </section>
-
-    <section class="mjb-sec" id="spielvorbereitung">
-      <h2>Nächste Spiele &amp; Prognose</h2>
-      <p class="mjb-note">Spiel antippen: darunter erscheinen Ergebnis-Tipp und direkter Vergleich.</p>
-      <ul class="mjb-next" data-draw="nextGames"></ul>
-      <div class="mjb-cmp" id="direkter-vergleich" data-draw="compare" data-source="tabelle kennzahlen spiele torschuetzen form"></div>
-    </section>
-
-    <section class="mjb-sec" id="tabelle">
-      <h2>Tabelle</h2>
-      <p class="mjb-note">Grün markiert Platz 1, rot den letzten Platz. Form = die letzten fünf Spiele, das jüngste rechts.</p>
-      <div class="mjb-tablewrap">
-        <table class="mjb-table" data-source="tabelle" data-row-key="team">
-          <thead><tr>
-            <th data-field="rank">Pl.</th><th class="l" data-field="team">Mannschaft</th><th class="x" data-field="games">Sp.</th>
-            <th class="x" data-field="w">S</th><th class="x" data-field="d">U</th><th class="x" data-field="l">N</th>
-            <th class="x" data-field="gf">Tore</th><th class="x" data-field="ga">Gegent.</th><th data-field="diff">+/−</th><th data-field="pts">Pkt.</th>
-            <th class="l" data-source="form" data-field="form">Form</th>
-          </tr></thead>
-          <tbody data-draw="tableBody"></tbody>
-        </table>
+<main>
+  <section class="band band-team" id="team" aria-labelledby="teamTitle">
+    <div class="wrap band-in">
+      <div class="band-head">
+        <span class="tag team">Unser Team</span>
+        <h2 id="teamTitle">TV Georgsmarienhütte</h2>
+        <p class="note">Alle Werte in Blau gehören zur oben gewählten Mannschaft.</p>
       </div>
-    </section>
-
-    <div class="mjb-grid" id="statistik">
-      <section class="mjb-sec" id="verlauf">
-        <h2>Tabellenverlauf</h2>
-        <p class="mjb-note">Platz nach jedem Spielwochenende. Teams mit Nachholspielen stehen zwischendurch oft schlechter, als sie sind.</p>
-        <div class="mjb-legend"><span><i data-draw="legSel"></i><span data-draw="legSelName">TV Georgsmarienhütte</span></span><span><i style="background: var(--cds-chart-muted)"></i>übrige Teams</span></div>
-        <div class="mjb-chart" data-draw="chartVerlauf" data-source="verlauf"></div>
-      </section>
-
-      <section class="mjb-sec" id="angriff-abwehr">
-        <h2>Angriff gegen Abwehr</h2>
-        <p class="mjb-note">Rechts = viele eigene Tore, oben = wenige Gegentore. Oben rechts stehen die stärksten Teams. Gestrichelt: Ligaschnitt.</p>
-        <div class="mjb-chart" data-draw="chartScatter" data-source="kennzahlen"></div>
-      </section>
-
-      <section class="mjb-sec" id="ergebnisse">
-        <h2>Ergebnisse von <span data-draw="selName2">—</span></h2>
-        <p class="mjb-note">Tordifferenz je Spiel, in zeitlicher Reihenfolge. (H) Heimspiel, (A) Auswärtsspiel.</p>
-        <div class="mjb-chart" data-draw="chartResults" data-source="spiele"></div>
-      </section>
-
-      <section class="mjb-sec" id="torschuetzen">
-        <h2>Torschützen der Liga</h2>
-        <p class="mjb-note">Die zwölf besten Werfer. Spieler der gewählten Mannschaft sind farbig.</p>
-        <div class="mjb-chart" data-draw="chartScorers" data-source="torschuetzen"></div>
-      </section>
-
-      <section class="mjb-sec" id="werfer-team">
-        <h2>Werfer von <span data-draw="selName3">—</span></h2>
-        <div class="mjb-tablewrap">
-          <table class="mjb-table" data-source="torschuetzen" data-row-key="name,team">
-            <thead><tr><th class="l" data-field="name">Spieler</th><th data-field="goals">Tore</th><th data-field="games">Spiele</th><th data-field="perGame">∅ je Spiel</th></tr></thead>
-            <tbody data-draw="teamScorers"></tbody>
-          </table>
-        </div>
-        <p class="mjb-note">Erfasst sind die 100 besten Werfer der Liga laut nuLiga. Namen sind gekürzt, weil es eine Jugendliga ist.</p>
-      </section>
-
-      <section class="mjb-sec" id="siebenmeter">
-        <h2>Beste 7-Meter-Schützen</h2>
-        <div class="mjb-tablewrap">
-          <table class="mjb-table" data-source="siebenmeter" data-row-key="name,team">
-            <thead><tr><th class="l" data-field="name">Spieler</th><th class="l" data-field="team">Team</th><th data-field="goals">Tore</th><th class="x" data-field="attempts">Vers.</th><th data-field="rate">Quote</th></tr></thead>
-            <tbody data-draw="sevens"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="mjb-sec" id="fairplay">
-        <h2>Zeitstrafen und Karten</h2>
-        <p class="mjb-note">Zwei-Minuten-Strafen pro Spiel je Team, dazu Gelbe und Rote Karten der Saison.</p>
-        <div class="mjb-tablewrap">
-          <table class="mjb-table" data-source="kennzahlen" data-row-key="team">
-            <thead><tr><th class="l" data-field="team">Team</th><th data-field="strafenSchnitt">2 Min./Sp.</th><th data-field="gelb">Gelb</th><th data-field="rot">Rot</th></tr></thead>
-            <tbody data-draw="fairplay"></tbody>
-          </table>
-        </div>
-      </section>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card accent"><h3>Ergebnisse</h3><p class="note">Tordifferenz je Spiel, zeitlich sortiert. (H) Heim, (A) Auswärts.</p><div class="chart" id="cResults"></div></div>
+        <div class="card accent"><h3>Tabellenverlauf</h3><div class="legend"><span><i style="background: var(--team)"></i><span id="lgTeam">Team</span></span><span id="lgOppWrap"><i style="background: var(--opp)"></i><span id="lgOpp">nächster Gegner</span></span><span><i style="background: var(--c-muted)"></i>übrige Teams</span></div><div class="chart" id="cRank"></div></div>
+      </div>
+      <div class="card accent players pl-team" id="kader"></div>
     </div>
+  </section>
 
-    <section class="mjb-sec" id="scouting">
-      <h2>Gegner-Scouting TV Georgsmarienhütte</h2>
-      <p class="mjb-note">Spielerinfos zu den nächsten zwei Gegnern des TV Georgsmarienhütte, unabhängig von der Mannschaftsauswahl oben. Werte aus der Regionalliga männliche B-Jugend.</p>
-      <div class="mjb-scoutbox" data-draw="scout" data-source="scouting"></div>
-    </section>
+  <section class="band band-opp" id="gegner" aria-labelledby="oppTitle">
+    <div class="wrap band-in">
+      <div class="band-head">
+        <span class="tag opp">Nächste Gegner</span>
+        <h2 id="oppTitle">Die nächsten Gegner</h2>
+        <p class="note">Alles in Orange betrifft den Gegner. Gegner antippen, um zu wechseln.</p>
+      </div>
+      <div class="opps" id="opps" role="tablist" aria-label="Nächste Gegner"></div>
+      <div id="oppBody" class="band-in"></div>
+    </div>
+  </section>
 
-    <details id="konzept">
-      <summary>So entsteht diese Seite</summary>
-      <ol>
-        <li><b>Daten:</b> öffentliche nuLiga-Seiten des HVNB (Tabelle, Spielplan, Ranglisten) und die offiziellen Spielberichte (PDF) der nächsten Gegner.</li>
-        <li><b>Aktualisierung:</b> automatisch am Wochenende alle zwei Stunden und montags; der Knopf „Aktualisieren“ lädt den neuesten Stand.</li>
-        <li><b>Prognose:</b> Poisson-Modell nach Maher (Angriffs- und Abwehrstärke jedes Teams, bereinigt um die Gegnerstärke, mit Heimvorteil) und Elo-Rating als Zweitmeinung. Bei wenigen Spielen werden die Werte zum Ligaschnitt hin gedämpft.</li>
-        <li><b>Datenschutz:</b> Spielernamen sind gekürzt, die Seite ist für Suchmaschinen gesperrt.</li>
-      </ol>
-    </details>
-  </main>
-</div>
+  <section class="band band-liga" id="liga" aria-labelledby="ligaTitle">
+    <div class="wrap band-in">
+      <div class="band-head">
+        <span class="tag liga">Liga</span>
+        <h2 id="ligaTitle">Regionalliga männliche B-Jugend</h2>
+        <div class="legend"><span><i style="background: var(--team)"></i>gewählte Mannschaft</span><span><i style="background: var(--opp)"></i>nächste Gegner</span><span><i style="background: var(--c-muted)"></i>übrige Teams</span></div>
+      </div>
+      <div class="card"><h3>Tabelle</h3><p class="note">Form = die letzten fünf Spiele, das jüngste rechts.</p><div class="tw" id="table"></div></div>
+      <div class="grid2">
+        <div class="card"><h3>Angriff gegen Abwehr</h3><p class="note">Rechts = viele eigene Tore, oben = wenige Gegentore. Gestrichelt: Ligaschnitt.</p><div class="chart" id="cScatter"></div></div>
+        <div class="card"><h3>Torschützen</h3><p class="note">Die zwölf besten Werfer der Liga.</p><div class="chart" id="cScorers"></div></div>
+        <div class="card"><h3>7-Meter-Schützen</h3><div class="tw" id="sevens"></div></div>
+        <div class="card"><h3>Zeitstrafen und Karten</h3><p class="note">Zwei-Minuten-Strafen pro Spiel und Karten der Spieler.</p><div class="tw" id="fair"></div></div>
+      </div>
+      <footer>
+        <details>
+          <summary>So entsteht diese Seite</summary>
+          <ol>
+            <li><b>Daten:</b> Tabelle und Spielplan von nuLiga (HVNB). Alle Spielerwerte werden aus den offiziellen Spielberichten (PDF) aller Ligaspiele ausgezählt; „Spiele“ zählt jeden Spielberichtsbogen, auf dem ein Spieler stand.</li>
+            <li><b>Aktualisierung:</b> automatisch am Wochenende alle zwei Stunden und montags. „Aktualisieren“ lädt den neuesten veröffentlichten Stand.</li>
+            <li><b>Prognose:</b> Poisson-Modell nach Maher (Angriffs- und Abwehrstärke je Team, bereinigt um die Gegnerstärke, mit Heimvorteil) und Elo-Rating als Zweitmeinung. Bei wenigen Spielen werden die Stärken zum Ligaschnitt gedämpft.</li>
+            <li><b>Datenschutz:</b> Spielernamen sind gekürzt, die Seite ist für Suchmaschinen gesperrt. Privates Projekt, kein offizielles Angebot des HVNB. Quelle: <a href="https://hvnb-handball.liga.nu/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/groupPage?championship=HVNB+26%2F27&amp;group=489124" rel="noopener">nuLiga</a>.</li>
+          </ol>
+        </details>
+      </footer>
+    </div>
+  </section>
+</main>
 
 <script>
-  // ---------- Gemeinsame Helfer
-  window.MJB = window.MJB || { team: 'TV Georgsmarienhütte' };
-  const SHORT = {
-    'mJSG Buxtehude/ Beckdorf': 'Buxtehude/Beckdorf', 'TV Georgsmarienhütte': 'Georgsmarienhütte', 'TvdH Oldenburg': 'Oldenburg',
-    'TSV Anderten': 'Anderten', 'Northeimer HC': 'Northeim', 'TuS Vinnhorst': 'Vinnhorst', 'HC Bremen II': 'Bremen II',
-    'VfL Hameln': 'Hameln', 'MTV Braunschweig II': 'Braunschweig II', 'JSG Fredenbeck/Stade/Harsefeld': 'Fredenbeck/Stade/H.'
-  };
-  window.MJB.short = (t) => SHORT[t] || t;
-  window.MJB.enc = (s) => String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
-  window.MJB.num1 = (v) => (v == null || isNaN(v)) ? '—' : d3.format('.1f')(v).replace('.', ',');
-  window.MJB.pct = (v) => (v == null || isNaN(v)) ? '—' : d3.format('.1f')(v).replace('.', ',') + ' %';
-  window.MJB.date = (iso) => iso ? d3.utcFormat('%d.%m.%Y')(d3.utcParse('%Y-%m-%d')(iso)) : 'Termin offen';
-  window.MJB.dateShort = (iso) => iso ? d3.utcFormat('%d.%m.')(d3.utcParse('%Y-%m-%d')(iso)) : 'offen';
-  window.MJB.DRAWS = ['leader','leaderPts','selName','selName2','selName3','selRankTxt','selPtsTxt','heroTeam','heroRank','heroNext','kRank','kRankSub','kPts','kPtsSub','kGf','kGfSub','kGa','kGaSub','k7m','k7mSub','kTop','kTopSub','tableBody','legSelName','legSel','chartVerlauf','chartScatter','chartResults','nextGames','compare','scout','chartScorers','teamScorers','fairplay'];
-  window.MJB.select = (team) => {
-    window.MJB.team = team; window.MJB.opp = null;
-    window.MJB.DRAWS.forEach((n) => dash.draw(n));
-  };
-  // Zähl-Animation beim ersten Anzeigen
-  window.MJB.counted = new Set();
-  window.MJB.count = (el, key) => {
-    if (window.MJB.counted.has(key)) return; window.MJB.counted.add(key);
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const txt = el.textContent, m = txt.match(/-?\d+(?:,\d+)?/); if (!m) return;
+(() => {
+  // ================= Grundlagen =================
+  const BASE = 'TV Georgsmarienhütte';
+  const S = { team: BASE, oppIdx: 0, all: {}, sort: { team: { key: 'goals', dir: -1 }, opp: { key: 'goals', dir: -1 } }, d: null, x: null };
+  const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SHORT = { 'mJSG Buxtehude/ Beckdorf': 'Buxtehude/Beckdorf', 'TV Georgsmarienhütte': 'Georgsmarienhütte', 'TvdH Oldenburg': 'Oldenburg',
+    'TSV Anderten': 'Anderten', 'Northeimer HC': 'Northeim', 'TuS Vinnhorst': 'Vinnhorst', 'HC Bremen II': 'Bremen II', 'VfL Hameln': 'Hameln',
+    'MTV Braunschweig II': 'Braunschweig II', 'JSG Fredenbeck/Stade/Harsefeld': 'Fredenbeck/Stade/H.' };
+  const short = (t) => SHORT[t] || t;
+  const brk = (t) => String(t).replace('/', '/​');
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const n1 = (v) => v == null || isNaN(v) ? '–' : d3.format('.1f')(v).replace('.', ',');
+  const n2 = (v) => v == null || isNaN(v) ? '–' : d3.format('.2f')(v).replace('.', ',');
+  const pc = (v) => v == null || isNaN(v) ? '–' : d3.format('.1f')(v * 100).replace('.', ',') + ' %';
+  const parseD = d3.utcParse('%Y-%m-%d');
+  const dLong = (iso) => iso ? d3.utcFormat('%d.%m.%Y')(parseD(iso)) : 'Termin offen';
+  const dShort = (iso) => iso ? d3.utcFormat('%d.%m.')(parseD(iso)) : 'offen';
+  const todayISO = () => { const t = new Date(); return new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const done = new Set();
+  const once = (k) => { if (done.has(k)) return false; done.add(k); return !reduce(); };
+  const countUp = (node, key) => {
+    if (!once('c' + key)) return;
+    const txt = node.textContent, m = txt.match(/-?\d+(?:,\d+)?/); if (!m) return;
     const target = parseFloat(m[0].replace(',', '.')), dec = (m[0].split(',')[1] || '').length, t0 = performance.now();
     const step = (t) => { const k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = k < 1 ? txt.replace(m[0], (target * e).toFixed(dec).replace('.', ',')) : txt; if (k < 1) requestAnimationFrame(step); };
+      node.textContent = k < 1 ? txt.replace(m[0], (target * e).toFixed(dec).replace('.', ',')) : txt; if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   };
-  window.MJB.anim = (key) => { const M = window.MJB; M._anim = M._anim || new Set(); if (M._anim.has(key)) return false; M._anim.add(key); return !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
-  window.MJB.markC = (key, ...args) => { const s = window.MJB.mark(...args); requestAnimationFrame(() => window.MJB.count(s, key)); return s; };
-  // ein Wert-Element mit Herkunfts-Markierung
-  window.MJB.mark = (text, source, field, where) => {
-    const s = document.createElement('span');
-    s.textContent = text;
-    s.dataset.source = source; s.dataset.field = field;
-    if (where) s.dataset.where = where;
-    return s;
-  };
-  window.MJB.tip = (box) => {
-    let t = box.querySelector('.mjb-tip');
-    if (!t) { t = document.createElement('div'); t.className = 'mjb-tip'; t.hidden = true; box.appendChild(t); }
-    return {
-      show(ev, lines) {
-        t.replaceChildren(...lines.map((l, i) => { const d = document.createElement('div'); if (i > 0) { const s = document.createElement('span'); s.textContent = l; d.appendChild(s); } else d.textContent = l; return d; }));
-        t.hidden = false;
-        const r = box.getBoundingClientRect();
-        const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left, y = (ev.touches ? ev.touches[0].clientY : ev.clientY) - r.top;
-        const w = t.offsetWidth, h = t.offsetHeight;
-        t.style.left = Math.max(0, Math.min(r.width - w, x + 12)) + 'px';
-        t.style.top = Math.max(0, y - h - 10) + 'px';
-      },
-      hide() { t.hidden = true; }
+  // Rolle einer Mannschaft für die Farbgebung
+  const role = (t) => t === S.team ? 'team' : S.x.nextOpps(S.team).some((o) => o.opp === t) ? 'opp' : '';
+
+  // ================= Berechnungen =================
+  function derive(d) {
+    const P = d.spiele.filter((g) => g.played).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.no - b.no);
+    const teams = d.tabelle.map((t) => t.team);
+    const res = (g, t) => { const h = g.home === t, o = h ? g.homeGoals : g.awayGoals, q = h ? g.awayGoals : g.homeGoals; return { g, home: h, own: o, opp: q, vs: h ? g.away : g.home, r: o > q ? 'S' : o < q ? 'N' : 'U' }; };
+    const results = {}; teams.forEach((t) => { results[t] = P.filter((g) => g.home === t || g.away === t).map((g) => res(g, t)); });
+
+    // Tabellenverlauf: Platz nach jedem Spielwochenende
+    const dates = [...new Set(P.map((g) => g.date).filter(Boolean))].sort(), weeks = [];
+    dates.forEach((dt) => { const l = weeks[weeks.length - 1]; if (l && (Date.parse(dt) - Date.parse(l[l.length - 1])) / 864e5 <= 3) l.push(dt); else weeks.push([dt]); });
+    const history = [];
+    weeks.forEach((w) => {
+      const cut = w[w.length - 1], st = {}; teams.forEach((t) => { st[t] = { team: t, pts: 0, gf: 0, ga: 0, sp: 0 }; });
+      P.filter((g) => g.date <= cut).forEach((g) => { const h = st[g.home], a = st[g.away]; if (!h || !a) return;
+        h.gf += g.homeGoals; h.ga += g.awayGoals; a.gf += g.awayGoals; a.ga += g.homeGoals; h.sp++; a.sp++;
+        if (g.homeGoals > g.awayGoals) h.pts += 2; else if (g.homeGoals < g.awayGoals) a.pts += 2; else { h.pts++; a.pts++; } });
+      Object.values(st).sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.team.localeCompare(y.team))
+        .forEach((s, i) => history.push({ date: cut, team: s.team, rank: i + 1, pts: s.pts, games: s.sp }));
+    });
+
+    // Teamwerte aus Tabelle + Spielberichten
+    const stats = {};
+    d.tabelle.forEach((t) => {
+      const ps = d.spieler.filter((p) => p.team === t.team), sum = (k) => d3.sum(ps, (p) => p[k]), g = t.games || 1;
+      stats[t.team] = { ...t, gfAvg: t.gf / g, gaAvg: t.ga / g, sevenG: sum('sevenGoals'), sevenA: sum('sevenAttempts'), susp: sum('suspensions'), yellow: sum('yellow'), red: sum('red'),
+        suspAvg: sum('suspensions') / g, sevenRate: sum('sevenAttempts') ? sum('sevenGoals') / sum('sevenAttempts') : null, players: ps.length };
+    });
+
+    // Prognosemodell: Poisson nach Maher (iterativ, gegnerbereinigt, gedämpft) + Elo
+    const hg = d3.mean(P, (g) => g.homeGoals) || 28, ag = d3.mean(P, (g) => g.awayGoals) || 28, mu = (hg + ag) / 2, hf = Math.sqrt(hg / ag);
+    let att = {}, def = {}; const n = {}; teams.forEach((t) => { att[t] = 1; def[t] = 1; n[t] = results[t].length; });
+    for (let it = 0; it < 60 && P.length; it++) {
+      const na = {}, nd = {};
+      teams.forEach((t) => { let gs = 0, es = 0, gc = 0, ec = 0;
+        P.forEach((g) => {
+          if (g.home === t) { gs += g.homeGoals; es += mu * hf * def[g.away]; gc += g.awayGoals; ec += (mu / hf) * att[g.away]; }
+          else if (g.away === t) { gs += g.awayGoals; es += (mu / hf) * def[g.home]; gc += g.homeGoals; ec += mu * hf * att[g.home]; } });
+        na[t] = es ? gs / es : 1; nd[t] = ec ? gc / ec : 1; });
+      const ma = d3.mean(teams, (t) => na[t]), md = d3.mean(teams, (t) => nd[t]);
+      teams.forEach((t) => { att[t] = na[t] / ma; def[t] = nd[t] / md; });
+    }
+    const K = 3; teams.forEach((t) => { att[t] = (n[t] * att[t] + K) / (n[t] + K); def[t] = (n[t] * def[t] + K) / (n[t] + K); });
+    const elo = {}; teams.forEach((t) => { elo[t] = 1500; });
+    P.forEach((g) => { const e = 1 / (1 + Math.pow(10, (elo[g.away] - elo[g.home] - 40) / 400)), s = g.homeGoals > g.awayGoals ? 1 : g.homeGoals === g.awayGoals ? .5 : 0;
+      const dl = 24 * Math.log(Math.abs(g.homeGoals - g.awayGoals) + 1) * (s - e); elo[g.home] += dl; elo[g.away] -= dl; });
+    const pmf = (l) => { const o = []; let lp = -l; for (let k = 0; k <= 80; k++) { if (k) lp += Math.log(l) - Math.log(k); o.push(Math.exp(lp)); } return o; };
+    const predict = (A, B, homeA) => {
+      if (!(A in att) || !(B in att)) return null;
+      const h = homeA ? hf : 1 / hf, la = mu * h * att[A] * def[B], lb = (mu / h) * att[B] * def[A];
+      const pa = pmf(la), pb = pmf(lb); let w = 0, dr = 0, l = 0;
+      pa.forEach((x, i) => pb.forEach((y, j) => { const p = x * y; if (i > j) w += p; else if (i === j) dr += p; else l += p; }));
+      const s = w + dr + l, sd = Math.sqrt(la + lb);
+      return { la, lb, w: w / s, d: dr / s, l: l / s, elo: 1 / (1 + Math.pow(10, (elo[B] - elo[A] - (homeA ? 40 : -40)) / 400)), lo: Math.round(la - lb - 1.28 * sd), hi: Math.round(la - lb + 1.28 * sd) };
     };
-  };
-</script>
+    let hit = 0, tot = 0;
+    P.filter((g) => g.homeGoals !== g.awayGoals).forEach((g) => { const p = predict(g.home, g.away, true); tot++; if ((p.la > p.lb) === (g.homeGoals > g.awayGoals)) hit++; });
 
-<script>
-  // ---------- Berechnungen (in "Quellen" nachvollziehbar)
-  dash.calc('kennzahlen', {
-    title: 'Kennzahlen je Team',
-    description: 'Tore und Gegentore pro Spiel aus der Tabelle, 7-Meter-Quote und Zeitstrafen pro Spiel aus der Teamstatistik.',
-    inputs: ['tabelle', 'teamstatistik'],
-    fn: (tabelle, teamstatistik) => tabelle.map((t) => {
-      const s = teamstatistik.find((x) => x.team === t.team) || {};
-      const g = t.games || 1;
-      return {
-        team: t.team,
-        toreSchnitt: Math.round((t.gf / g) * 10) / 10,
-        gegentoreSchnitt: Math.round((t.ga / g) * 10) / 10,
-        siebenQuote: s.sevenRate ?? null,
-        strafenSchnitt: s.suspensions != null ? Math.round((s.suspensions / g) * 100) / 100 : null,
-        gelb: s.yellow ?? 0,
-        rot: s.red ?? 0
-      };
-    })
-  });
+    const nextOpps = (t) => {
+      const today = todayISO(), out = [], seen = new Set();
+      d.spiele.filter((g) => !g.played && g.date && g.date >= today && (g.home === t || g.away === t))
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+        .forEach((g) => { const o = g.home === t ? g.away : g.home; if (!seen.has(o) && out.length < 2) { seen.add(o); out.push({ opp: o, g, home: g.home === t }); } });
+      return out;
+    };
+    return { teams, results, history, stats, predict, hits: { hit, tot }, nextOpps, mu };
+  }
 
-  dash.calc('form', {
-    title: 'Form (letzte 5 Spiele)',
-    description: 'Ergebnisse der letzten fünf gespielten Spiele je Team, ältestes zuerst: S Sieg, U Unentschieden, N Niederlage.',
-    inputs: ['spiele', 'tabelle'],
-    fn: (spiele, tabelle) => tabelle.map((t) => {
-      const mine = spiele.filter((g) => g.played && (g.home === t.team || g.away === t.team))
-        .sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.no - b.no).slice(-5);
-      const form = mine.map((g) => {
-        const own = g.home === t.team ? g.homeGoals : g.awayGoals, opp = g.home === t.team ? g.awayGoals : g.homeGoals;
-        return own > opp ? 'S' : own === opp ? 'U' : 'N';
-      }).join(' ');
-      return { team: t.team, form };
-    })
-  });
+  // ================= Kopfbereich =================
+  function renderHero() {
+    const d = S.d, x = S.x, st = x.stats[S.team];
+    const sel = $('team'); if (!sel.options.length) { x.teams.forEach((t) => sel.append(new Option(t, t))); sel.onchange = () => { S.team = sel.value; S.oppIdx = 0; S.all = {}; renderAll(); }; }
+    sel.value = S.team;
+    $('teamName').textContent = S.team; $('teamTitle').textContent = S.team;
+    $('rank').textContent = st.rank + '.'; countUp($('rank'), 'rank');
+    const h = x.history.filter((r) => r.team === S.team), tr = $('trend');
+    if (h.length > 1) { const c = h[h.length - 2].rank - h[h.length - 1].rank; tr.hidden = false; tr.textContent = c > 0 ? `▲ ${c} zum Vorwochenende` : c < 0 ? `▼ ${-c} zum Vorwochenende` : '● unverändert'; } else tr.hidden = true;
+    const lead = $('lead'), first = d.tabelle[0], second = d.tabelle[1];
+    lead.replaceChildren();
+    const b = (t) => el('b', null, String(t));
+    if (first.team === S.team) lead.append(b(S.team), ` führt die Tabelle mit `, b(first.pts), ` Punkten an, ${first.pts - second.pts} ${first.pts - second.pts === 1 ? 'Punkt' : 'Punkte'} vor `, b(second.team), '.');
+    else lead.append(b(first.team), ' führt mit ', b(first.pts), ' Punkten. ', b(S.team), ' steht auf Platz ', b(st.rank), ' mit ', b(st.pts), ` Punkten (${first.pts - st.pts} hinter der Spitze).`);
 
-  dash.calc('verlauf', {
-    title: 'Tabellenverlauf',
-    description: 'Tabellenplatz und Punkte jedes Teams nach jedem Spieltermin, berechnet aus allen bis dahin gespielten Spielen (Punkte, dann Tordifferenz, dann erzielte Tore).',
-    inputs: ['spiele', 'tabelle'],
-    fn: (spiele, tabelle) => {
-      const played = spiele.filter((g) => g.played && g.date);
-      const dates = [...new Set(played.map((g) => g.date))].sort();
-      const weeks = [];
-      dates.forEach((d) => {  // Termine innerhalb von 3 Tagen zu einem Spielwochenende zusammenfassen
-        const last = weeks[weeks.length - 1];
-        if (last && (Date.parse(d) - Date.parse(last[last.length - 1])) / 864e5 <= 3) last.push(d); else weeks.push([d]);
-      });
-      const rows = [];
-      weeks.forEach((w) => {
-        const cut = w[w.length - 1];
-        const st = tabelle.map((t) => ({ team: t.team, pts: 0, gf: 0, ga: 0, sp: 0 }));
-        played.filter((g) => g.date <= cut).forEach((g) => {
-          const h = st.find((s) => s.team === g.home), a = st.find((s) => s.team === g.away);
-          if (!h || !a) return;
-          h.gf += g.homeGoals; h.ga += g.awayGoals; a.gf += g.awayGoals; a.ga += g.homeGoals; h.sp++; a.sp++;
-          if (g.homeGoals > g.awayGoals) h.pts += 2; else if (g.homeGoals < g.awayGoals) a.pts += 2; else { h.pts++; a.pts++; }
-        });
-        st.sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.team.localeCompare(y.team));
-        st.forEach((s, i) => rows.push({ datum: cut, team: s.team, platz: i + 1, punkte: s.pts, spiele: s.sp }));
-      });
-      return rows;
-    }
-  });
-</script>
+    // Letztes Spiel
+    const box = $('last'), mine = x.results[S.team], r = mine[mine.length - 1];
+    if (!r) { box.replaceChildren(el('p', 'last-cap', 'Noch kein Spiel gespielt.')); return; }
+    const res = { S: 'Sieg', N: 'Niederlage', U: 'Unentschieden' }[r.r];
+    const top = el('div', 'last-top'); top.append(el('span', null, `Letztes Spiel · ${r.home ? 'Heim' : 'Auswärts'}`), el('span', 'res-chip ' + r.r, res));
+    const row = el('div', 'score-row'), sc = el('div', 'score');
+    sc.append(el('span', null, r.g.homeGoals), el('span', 'sep', ':'), el('span', null, r.g.awayGoals));
+    row.append(el('span', 't ' + (r.home ? 'me' : 'op'), brk(short(r.g.home))), sc, el('span', 't b ' + (r.home ? 'op' : 'me'), brk(short(r.g.away))));
+    const days = Math.round((Date.parse(todayISO()) - Date.parse(r.g.date)) / 864e5), diff = r.own - r.opp;
+    const parts = [top, row, el('div', 'last-cap', `${dLong(r.g.date)}${days === 0 ? ' (heute)' : days === 1 ? ' (gestern)' : ` (vor ${days} Tagen)`} · Tordifferenz ${diff > 0 ? '+' : ''}${diff}`)];
+    const fr = el('div', 'last-form'); fr.append(el('span', null, 'Letzte Spiele')); fr.append(formDots(mine.slice(-5))); parts.push(fr);
+    const nx = x.nextOpps(S.team)[0];
+    if (nx) { const a = el('a', 'last-next'); a.href = '#gegner'; a.append(`Als Nächstes: ${dShort(nx.g.date)} ${nx.home ? 'gegen' : 'bei'} `, el('b', null, nx.opp), ' →'); a.onclick = () => { S.oppIdx = 0; renderOpp(); }; parts.push(a); }
+    box.replaceChildren(...parts);
+  }
+  const formDots = (list) => { const f = el('span', 'form'); list.forEach((r) => { const i = el('i', r.r, r.r); i.title = `${short(r.vs)} ${r.own}:${r.opp}`; f.append(i); }); return f; };
 
-<script>
-  // ---------- Kopfzeile, Auswahl, Kennzahlen
-  const M = window.MJB;
-  const sel = () => M.team;
-  const row = (src) => { const r = dash.data(src); return r.status === 'ok' ? r : null; };
-  const dashIt = (el) => { el.textContent = '—'; };
-  const unskel = (el) => el.classList.remove('dash-skeleton');
-  const teamRow = () => { const t = row('tabelle'); return t ? (t.data.find((x) => x.team === sel()) || t.data[0]) : null; };
-  const ok = (src, el) => { const r = dash.data(src); if (r.status === 'loading') return null; unskel(el); if (r.status !== 'ok') { dashIt(el); return null; } return r.data; };
-
-  dash.draw('teamSel', (s) => {
-    const t = row('tabelle');
-    const teams = t ? t.data.map((x) => x.team) : [];
-    s.replaceChildren(...teams.map((n) => new Option(n, n)));
-    if (teams.length && !teams.includes(M.team)) M.team = teams[0];
-    s.value = M.team;
-    s.onchange = () => M.select(s.value);
-  });
-
-  dash.draw('leader', (el) => { const d = ok('tabelle', el); if (!d) return; const r = d[0]; el.replaceChildren(M.mark(r.team, 'tabelle', 'team', 'rank=1')); });
-  dash.draw('leaderPts', (el) => { const d = ok('tabelle', el); if (!d) return; el.replaceChildren(M.mark(String(d[0].pts), 'tabelle', 'pts', 'rank=1')); });
-  ['selName', 'selName2', 'selName3', 'legSelName'].forEach((n) => dash.draw(n, (el) => { const d = ok('tabelle', el); if (!d) return; el.textContent = (teamRow() || {}).team || '—'; }));
-  dash.draw('selRankTxt', (el) => { const d = ok('tabelle', el); if (!d) return; const r = teamRow(); el.replaceChildren(M.mark(String(r.rank), 'tabelle', 'rank', 'team=' + M.enc(r.team))); });
-  dash.draw('selPtsTxt', (el) => { const d = ok('tabelle', el); if (!d) return; const r = teamRow(); el.replaceChildren(M.mark(String(r.pts), 'tabelle', 'pts', 'team=' + M.enc(r.team))); });
-
-  dash.draw('legSel', (el) => { el.style.background = dash.colors[0]; });
-  dash.draw('kRank', (el) => { const d = ok('tabelle', el); if (!d) return; const r = teamRow(); el.replaceChildren(M.mark(r.rank + '.', 'tabelle', 'rank', 'team=' + M.enc(r.team))); });
-  dash.draw('kRankSub', (el) => {
-    const v = dash.data('verlauf'); const t = row('tabelle');
-    if (!t || v.status !== 'ok' || !v.data.length) { el.textContent = ''; return; }
-    const dates = [...new Set(v.data.map((x) => x.datum))];
-    if (dates.length < 2) { el.textContent = ''; return; }
-    const prev = v.data.find((x) => x.datum === dates[dates.length - 2] && x.team === sel());
-    const now = v.data.find((x) => x.datum === dates[dates.length - 1] && x.team === sel());
-    if (!prev || !now) { el.textContent = ''; return; }
-    const ch = prev.platz - now.platz;
-    el.textContent = ch > 0 ? `▲ ${ch} zum Vorwochenende` : ch < 0 ? `▼ ${-ch} zum Vorwochenende` : '● unverändert';
-    el.style.color = ch > 0 ? 'var(--color-ok)' : ch < 0 ? 'var(--color-bad)' : '';
-  });
-  dash.draw('kPts', (el) => { const d = ok('tabelle', el); if (!d) return; const r = teamRow(); el.replaceChildren(M.markC('kPts', String(r.pts), 'tabelle', 'pts', 'team=' + M.enc(r.team))); });
-  dash.draw('kPtsSub', (el) => { const d = ok('tabelle', el); if (!d) { el.textContent = ''; return; } const r = teamRow(); el.textContent = `${r.w} S · ${r.d} U · ${r.l} N in ${r.games} Spielen`; });
-  dash.draw('kGf', (el) => { const d = ok('kennzahlen', el); if (!d) return; const r = d.find((x) => x.team === sel()); if (!r) return dashIt(el); el.replaceChildren(M.markC('kGf', M.num1(r.toreSchnitt), 'kennzahlen', 'toreSchnitt', 'team=' + M.enc(r.team))); });
-  dash.draw('kGa', (el) => { const d = ok('kennzahlen', el); if (!d) return; const r = d.find((x) => x.team === sel()); if (!r) return dashIt(el); el.replaceChildren(M.markC('kGa', M.num1(r.gegentoreSchnitt), 'kennzahlen', 'gegentoreSchnitt', 'team=' + M.enc(r.team))); });
-  const rankOf = (d, f, asc) => { const s = [...d].sort((a, b) => asc ? a[f] - b[f] : b[f] - a[f]); return s.findIndex((x) => x.team === sel()) + 1; };
-  dash.draw('kGfSub', (el) => { const r = dash.data('kennzahlen'); if (r.status !== 'ok' || !r.data.length) { el.textContent = ''; return; } el.textContent = `${rankOf(r.data, 'toreSchnitt')}. bester Angriff der Liga`; });
-  dash.draw('kGaSub', (el) => { const r = dash.data('kennzahlen'); if (r.status !== 'ok' || !r.data.length) { el.textContent = ''; return; } el.textContent = `${rankOf(r.data, 'gegentoreSchnitt', true)}. beste Abwehr der Liga`; });
-  dash.draw('k7m', (el) => { const d = ok('teamstatistik', el); if (!d) return; const r = d.find((x) => x.team === sel()); if (!r) return dashIt(el); el.replaceChildren(M.markC('k7m', M.pct(r.sevenRate), 'teamstatistik', 'sevenRate', 'team=' + M.enc(r.team))); });
-  dash.draw('k7mSub', (el) => { const r = row('teamstatistik'); const x = r && r.data.find((y) => y.team === sel()); el.textContent = x ? `${x.sevenGoals} von ${x.sevenAttempts} verwandelt` : ''; });
-  dash.draw('kTop', (el) => {
-    const d = ok('torschuetzen', el); if (!d) return;
-    const p = d.filter((x) => x.team === sel()).sort((a, b) => b.goals - a.goals)[0];
-    if (!p) return dashIt(el);
-    el.replaceChildren(M.markC('kTop', String(p.goals), 'torschuetzen', 'goals', `name=${M.enc(p.name)}&team=${M.enc(p.team)}`), document.createTextNode(' Tore'));
-  });
-  dash.draw('kTopSub', (el) => {
-    const r = row('torschuetzen'); const p = r && r.data.filter((x) => x.team === sel()).sort((a, b) => b.goals - a.goals)[0];
-    if (!p) { el.textContent = ''; return; }
-    const lr = r.data.indexOf(p) + 1;
-    el.textContent = `${p.name} · Platz ${lr} der Liga`;
-  });
-</script>
-
-<script>
-  // ---------- Tabelle und Listen
-  const M2 = window.MJB;
-  const failRow = (tb, cols, msg) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = cols; td.className = 'l'; td.textContent = msg; tr.appendChild(td); tb.replaceChildren(tr); };
-  const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; };
-
-  dash.draw('tableBody', (tb) => {
-    const t = dash.data('tabelle'), f = dash.data('form');
-    if (t.status === 'loading') return;
-    if (t.status !== 'ok') return failRow(tb, 11, 'Die Tabelle konnte nicht geladen werden.');
-    const n = t.data.length;
-    tb.replaceChildren(...t.data.map((r) => {
-      const tr = document.createElement('tr');
-      tr.dataset.key = M2.enc(r.team);
-      if (r.team === M2.team) tr.classList.add('is-sel');
-      if (r.rank === 1) tr.classList.add('mjb-zone-top');
-      if (r.rank === n) tr.classList.add('mjb-zone-low');
-      const tmc = cell('', 'l tm'); const fn = document.createElement('span'); fn.className = 'fn'; fn.textContent = r.team; const sn = document.createElement('span'); sn.className = 'sn'; sn.textContent = M2.short(r.team); tmc.append(fn, sn);
-      tr.append(cell(r.rank), tmc, cell(r.games, 'x'), cell(r.w, 'x'), cell(r.d, 'x'), cell(r.l, 'x'), cell(r.gf, 'x'), cell(r.ga, 'x'), cell((r.diff > 0 ? '+' : '') + r.diff), cell(r.pts + ':' + r.ptsMinus));
-      const fc = cell('', 'l'); const wrap = document.createElement('span'); wrap.className = 'mjb-form';
-      const fr = f.status === 'ok' ? f.data.find((x) => x.team === r.team) : null;
-      (fr && fr.form ? fr.form.split(' ') : []).forEach((c) => { const i = document.createElement('i'); i.className = c; i.textContent = c; wrap.appendChild(i); });
-      fc.appendChild(wrap); tr.appendChild(fc);
-      return tr;
-    }));
-  });
-
-  dash.draw('teamScorers', (tb) => {
-    const r = dash.data('torschuetzen');
-    if (r.status === 'loading') return;
-    if (r.status !== 'ok') return failRow(tb, 4, 'Die Torschützen konnten nicht geladen werden.');
-    const mine = r.data.filter((x) => x.team === M2.team).sort((a, b) => b.goals - a.goals);
-    if (!mine.length) return failRow(tb, 4, 'Kein Spieler dieses Teams unter den 100 besten Werfern.');
-    tb.replaceChildren(...mine.map((p) => { const tr = document.createElement('tr'); tr.dataset.key = M2.enc(p.name) + ',' + M2.enc(p.team); tr.append(cell(p.name, 'l'), cell(p.goals), cell(p.games), cell(M2.num1(p.perGame))); return tr; }));
-  });
-
-  dash.draw('sevens', (tb) => {
-    const r = dash.data('siebenmeter');
-    if (r.status === 'loading') return;
-    if (r.status !== 'ok') return failRow(tb, 5, 'Die 7-Meter-Statistik konnte nicht geladen werden.');
-    tb.replaceChildren(...r.data.slice(0, 10).map((p) => {
-      const tr = document.createElement('tr'); tr.dataset.key = M2.enc(p.name) + ',' + M2.enc(p.team);
-      if (p.team === M2.team) tr.classList.add('is-sel');
-      tr.append(cell(p.name, 'l'), cell(M2.short(p.team), 'l'), cell(p.goals), cell(p.attempts, 'x'), cell(M2.pct(p.rate))); return tr;
-    }));
-  });
-
-  dash.draw('fairplay', (tb) => {
-    const r = dash.data('kennzahlen');
-    if (r.status === 'loading' || r.data == null) return;
-    if (r.status !== 'ok') return failRow(tb, 4, 'Die Teamstatistik konnte nicht geladen werden.');
-    tb.replaceChildren(...[...r.data].sort((a, b) => a.strafenSchnitt - b.strafenSchnitt).map((p) => {
-      const tr = document.createElement('tr'); tr.dataset.key = M2.enc(p.team);
-      if (p.team === M2.team) tr.classList.add('is-sel');
-      const tmc = cell('', 'l tm'); const fn = document.createElement('span'); fn.className = 'fn'; fn.textContent = p.team; const sn = document.createElement('span'); sn.className = 'sn'; sn.textContent = M2.short(p.team); tmc.append(fn, sn);
-      tr.append(tmc, cell(d3.format('.2f')(p.strafenSchnitt).replace('.', ',')), cell(p.gelb), cell(p.rot)); return tr;
-    }));
-  });
-
-  dash.draw('nextGames', (ul) => {
-    const r = dash.data('spiele');
-    if (r.status === 'loading') return;
-    const msg = (t) => { const li = document.createElement('li'); li.textContent = t; ul.replaceChildren(li); };
-    if (r.status !== 'ok') return msg('Der Spielplan konnte nicht geladen werden.');
-    const up = r.data.filter((g) => !g.played && (g.home === M2.team || g.away === M2.team))
-      .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).slice(0, 5);
-    if (!up.length) return msg('Keine offenen Spiele mehr.');
-    const opps = up.map((g) => g.home === M2.team ? g.away : g.home);
-    if (!M2.opp || M2.opp === M2.team) M2.opp = opps[0];
-    ul.replaceChildren(...up.map((g) => {
-      const li = document.createElement('li');
-      li.dataset.source = 'spiele'; li.dataset.where = 'no=' + g.no;
-      const home = g.home === M2.team;
-      const d = document.createElement('span'); d.className = 'd'; d.textContent = M2.date(g.date) + (g.time ? ' · ' + g.time : '');
-      const opp = home ? g.away : g.home;
-      if (opp === M2.opp) li.classList.add('is-sel');
-      const o = document.createElement('span'); o.className = 'o';
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mjb-opp'; btn.textContent = opp;
-      btn.setAttribute('aria-controls', 'direkter-vergleich');
-      btn.onclick = () => {
-        M2.opp = opp; dash.draw('nextGames'); dash.draw('compare');
-        const c = document.getElementById('direkter-vergleich');
-        if (c && c.getBoundingClientRect().top > window.innerHeight - 80) c.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-      };
-      o.append(document.createTextNode(home ? 'gegen ' : 'bei '), btn);
-      const ha = document.createElement('span'); ha.className = 'ha'; ha.textContent = home ? 'Heim' : 'Auswärts';
-      const pr = M2.predict ? M2.predict(M2.team, opp, home) : null;
-      if (pr) { const tp = document.createElement('span'); tp.className = 'd'; tp.style.order = 4; tp.textContent = `Tipp ${home ? pr.tipA : pr.tipB}:${home ? pr.tipB : pr.tipA} · Siegchance ${Math.round(pr.w * 100)} %`; li.append(d, o, ha, tp); }
-      else li.append(d, o, ha);
-      return li;
-    }));
-  });
-</script>
-
-<script>
-  // ---------- Prognosemodell
-  // 1) Poisson-Modell nach Maher (1982), Grundlage von Dixon-Coles: erwartete Tore =
-  //    Ligaschnitt × Heimfaktor × Angriffsstärke(eigene) × Abwehrschwäche(Gegner).
-  //    Stärken werden iterativ (Maximum-Likelihood) aus allen Ergebnissen geschätzt, also bereinigt um die Gegnerstärke,
-  //    und bei wenigen Spielen zum Ligaschnitt gedämpft (Bayes-Schrumpfung, Gewicht 3 Spiele).
-  // 2) Elo-Rating mit Heimvorteil und Tordifferenz-Faktor als Zweitmeinung für die Siegchance.
-  dash.calc('modell', {
-    title: 'Prognosemodell (Poisson nach Maher + Elo)',
-    description: 'Angriffs- und Abwehrstärke je Team aus allen Ergebnissen, bereinigt um die Gegnerstärke, dazu Elo-Wert.',
-    inputs: ['spiele'],
-    fn: (spiele) => {
-      const P = spiele.filter((g) => g.played).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.no - b.no);
-      const teams = [...new Set(spiele.flatMap((g) => [g.home, g.away]))];
-      if (!P.length) return teams.map((t) => ({ team: t, angriff: 1, abwehr: 1, elo: 1500, spiele: 0, schnitt: 28, heim: 1 }));
-      const hg = d3.mean(P, (g) => g.homeGoals), ag = d3.mean(P, (g) => g.awayGoals);
-      const mu = (hg + ag) / 2, h = Math.sqrt(hg / ag);
-      let att = {}, def = {}; const n = {};
-      teams.forEach((t) => { att[t] = 1; def[t] = 1; n[t] = 0; });
-      P.forEach((g) => { n[g.home]++; n[g.away]++; });
-      for (let it = 0; it < 60; it++) {
-        const na = {}, nd = {};
-        teams.forEach((t) => {
-          let gs = 0, es = 0, gc = 0, ec = 0;
-          P.forEach((g) => {
-            if (g.home === t) { gs += g.homeGoals; es += mu * h * def[g.away]; gc += g.awayGoals; ec += (mu / h) * att[g.away]; }
-            else if (g.away === t) { gs += g.awayGoals; es += (mu / h) * def[g.home]; gc += g.homeGoals; ec += mu * h * att[g.home]; }
-          });
-          na[t] = es ? gs / es : 1; nd[t] = ec ? gc / ec : 1;
-        });
-        const ma = d3.mean(teams, (t) => na[t]), md = d3.mean(teams, (t) => nd[t]);
-        teams.forEach((t) => { na[t] /= ma; nd[t] /= md; });
-        att = na; def = nd;
-      }
-      const K = 3;
-      const elo = {}; teams.forEach((t) => { elo[t] = 1500; });
-      P.forEach((g) => {
-        const exp = 1 / (1 + Math.pow(10, (elo[g.away] - elo[g.home] - 40) / 400));
-        const s = g.homeGoals > g.awayGoals ? 1 : g.homeGoals === g.awayGoals ? 0.5 : 0;
-        const d = 24 * Math.log(Math.abs(g.homeGoals - g.awayGoals) + 1) * (s - exp);
-        elo[g.home] += d; elo[g.away] -= d;
-      });
-      return teams.map((t) => ({
-        team: t, spiele: n[t],
-        angriff: Math.round(((n[t] * att[t] + K) / (n[t] + K)) * 1000) / 1000,
-        abwehr: Math.round(((n[t] * def[t] + K) / (n[t] + K)) * 1000) / 1000,
-        elo: Math.round(elo[t]), schnitt: Math.round(mu * 100) / 100, heim: Math.round(h * 1000) / 1000
-      }));
-    }
-  });
-
-  // Vorhersage für ein Spiel: A gegen B, homeA = true wenn A Heimrecht hat
-  window.MJB.predict = (A, B, homeA) => {
-    const m = dash.data('modell');
-    if (m.status !== 'ok' || !m.data) return null;
-    const a = m.data.find((r) => r.team === A), b = m.data.find((r) => r.team === B);
-    if (!a || !b) return null;
-    const mu = a.schnitt, hf = homeA ? a.heim : 1 / a.heim;
-    const la = mu * hf * a.angriff * b.abwehr, lb = (mu / hf) * b.angriff * a.abwehr;
-    const pmf = (l) => { const out = []; let lp = -l; for (let k = 0; k <= 80; k++) { if (k > 0) lp += Math.log(l) - Math.log(k); out.push(Math.exp(lp)); } return out; };
-    const pa = pmf(la), pb = pmf(lb);
-    let w = 0, d = 0, l = 0;
-    pa.forEach((x, i) => pb.forEach((y, j) => { const p = x * y; if (i > j) w += p; else if (i === j) d += p; else l += p; }));
-    const s = w + d + l; w /= s; d /= s; l /= s;
-    const eloA = 1 / (1 + Math.pow(10, (b.elo - a.elo - (homeA ? 40 : -40)) / 400));
-    const sd = Math.sqrt(la + lb), diff = la - lb;
-    return { la, lb, tipA: Math.round(la), tipB: Math.round(lb), w, d, l, eloA, lo: Math.round(diff - 1.28 * sd), hi: Math.round(diff + 1.28 * sd), gamesA: a.spiele, gamesB: b.spiele };
-  };
-
-  // Rückblick: wie oft hätte das Modell bei bisherigen Spielen den Sieger richtig getippt (ohne Unentschieden)
-  window.MJB.modelHits = () => {
-    const sp = dash.data('spiele'); if (sp.status !== 'ok') return null;
-    let hit = 0, n = 0;
-    sp.data.filter((g) => g.played && g.homeGoals !== g.awayGoals).forEach((g) => {
-      const p = window.MJB.predict(g.home, g.away, true); if (!p) return;
-      n++; if ((p.la > p.lb) === (g.homeGoals > g.awayGoals)) hit++;
-    });
-    return n ? { hit, n } : null;
-  };
-
-  // Prognose-Block (Hero und Vergleich nutzen ihn)
-  window.MJB.probBar = (p, A, B, flip) => {
-    const pc = (v) => Math.round(v * 100) + ' %';
-    if (flip) { p = { ...p, w: p.l, l: p.w }; [A, B] = [B, A]; }
-    const box = document.createElement('div'); box.className = 'mjb-prob';
-    const bar = document.createElement('div'); bar.className = 'bar';
-    bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `Sieg ${A} ${pc(p.w)}, Unentschieden ${pc(p.d)}, Sieg ${B} ${pc(p.l)}`);
-    [['w', p.w], ['d', p.d], ['l', p.l]].forEach(([c, v]) => { const i = document.createElement('i'); i.className = c; i.style.width = (v * 100) + '%'; bar.append(i); });
-    const lg = document.createElement('div'); lg.className = 'lg';
-    [[`Sieg ${window.MJB.short(A)}`, p.w], ['Remis', p.d], [`Sieg ${window.MJB.short(B)}`, p.l]].forEach(([t, v], i) => {
-      const s = document.createElement('span'); s.style.textAlign = ['left', 'center', 'right'][i];
-      const b = document.createElement('b'); b.textContent = pc(v); s.append(b, document.createElement('br'), document.createTextNode(t)); lg.append(s);
-    });
-    box.append(bar, lg); return box;
-  };
-  window.MJB.nextGame = () => {
-    const sp = dash.data('spiele'); if (sp.status !== 'ok') return null;
-    const T = window.MJB.team, today = new Date().toISOString().slice(0, 10);
-    return sp.data.filter((g) => !g.played && g.date && g.date >= today && (g.home === T || g.away === T)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] || null;
-  };
-
-  // Hero: letztes Spiel des gewählten Teams
-  dash.draw('heroNext', (el) => {
-    const M = window.MJB, sp = dash.data('spiele');
-    if (sp.status !== 'ok') return;
-    const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-    const mine = sp.data.filter((g) => g.played && (g.home === M.team || g.away === M.team)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-    const g = mine[mine.length - 1];
-    if (!g) { el.replaceChildren(mk('div', 'hn-cap', 'Noch kein Spiel gespielt.')); return; }
-    const home = g.home === M.team, own = home ? g.homeGoals : g.awayGoals, opp = home ? g.awayGoals : g.homeGoals;
-    const res = own > opp ? ['S', 'Sieg'] : own < opp ? ['N', 'Niederlage'] : ['U', 'Unentschieden'];
-    const days = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(g.date)) / 864e5);
-    const top = mk('div', 'hn-top');
-    top.append(mk('span', null, `Letztes Spiel · ${home ? 'Heim' : 'Auswärts'}`), mk('span', 'hn-res ' + res[0], res[1]));
-    const teams = mk('div', 'hn-teams'), sc = mk('div', 'hn-score');
-    sc.append(mk('span', null, g.homeGoals), mk('span', 'sep', ':'), mk('span', null, g.awayGoals));
-    const tA = mk('span', 'hn-team' + (g.home === M.team ? ' me' : ''), M.short(g.home).replace('/', '/\u200b')), tB = mk('span', 'hn-team b' + (g.away === M.team ? ' me' : ''), M.short(g.away).replace('/', '/\u200b'));
-    tA.title = g.home; tB.title = g.away;
-    teams.append(tA, sc, tB);
-    const diff = own - opp;
-    const cap = mk('div', 'hn-cap', `${M.date(g.date)}${days === 0 ? ' (heute)' : days === 1 ? ' (gestern)' : days > 1 ? ` (vor ${days} Tagen)` : ''} · Tordifferenz ${diff > 0 ? '+' : ''}${diff}`);
-    const parts = [top, teams, cap];
-    // Form der letzten Spiele als kleine Leiste
-    const last5 = mine.slice(-5);
-    if (last5.length > 1) {
-      const fr = mk('div', 'hn-form'); fr.append(mk('span', 'k', 'Letzte Spiele'));
-      const dots = mk('span', 'mjb-form');
-      last5.forEach((x) => { const h = x.home === M.team, o = h ? x.homeGoals : x.awayGoals, q = h ? x.awayGoals : x.homeGoals; const c = o > q ? 'S' : o < q ? 'N' : 'U'; const i = mk('i', c, c); i.title = `${M.short(h ? x.away : x.home)} ${o}:${q}`; dots.append(i); });
-      fr.append(dots); parts.push(fr);
-    }
-    const nx = M.nextGame();
-    if (nx) {
-      const nh = nx.home === M.team;
-      const a = mk('a', 'hn-link', `Als Nächstes: ${M.dateShort(nx.date)} ${nh ? 'gegen' : 'bei'} ${nh ? nx.away : nx.home} →`); a.href = '#spielvorbereitung';
-      a.onclick = () => { M.opp = nh ? nx.away : nx.home; dash.draw('nextGames'); dash.draw('compare'); };
-      parts.push(a);
-    }
-    el.replaceChildren(...parts);
-  });
-
-  dash.draw('heroTeam', (el) => { el.textContent = window.MJB.team; });
-  // Hero: Tabellenplatz groß
-  dash.draw('heroRank', (el) => {
-    const t = dash.data('tabelle'); if (t.status !== 'ok') return;
-    const r = t.data.find((x) => x.team === window.MJB.team); if (!r) return;
-    el.textContent = r.rank + '.'; window.MJB.count(el, 'heroRank');
-  });
-</script>
-
-<script>
-  // ---------- Gegner-Scouting (nächste Gegner des TV Georgsmarienhütte)
-  const MS = window.MJB;
-  MS.scoutIdx = 0; MS.scoutSort = { key: 'goals', dir: -1 };
-  const e_ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const COLS = [
-    ['nr', 'Nr.', 'l', (p) => p.nr],
-    ['name', 'Spieler', 'l', (p) => p.name],
-    ['games', 'Spiele', '', (p) => p.games],
-    ['goals', 'Tore', '', (p) => p.goals],
-    ['perGame', '∅ Tore', '', (p) => MS.num1(p.perGame)],
-    ['sevenGoals', '7m Tore', '', (p) => p.sevenAttempts ? `${p.sevenGoals}/${p.sevenAttempts}` : '–'],
-    ['sevenMissed', '7m verworfen', '', (p) => p.sevenMissed || '–'],
-    ['suspensions', '2 Min.', '', (p) => p.suspensions || '–'],
-    ['yellow', 'Gelb', '', (p) => p.yellow || '–'],
-    ['red', 'Rot', '', (p) => p.red || '–'],
-    ['alsoPlays', 'Auch im Einsatz bei', 'l', null]
-  ];
-
-  dash.draw('scout', (box) => {
-    const r = dash.data('scouting');
-    if (r.status === 'loading') return;
-    if (r.status !== 'ok') { box.replaceChildren(e_('p', 'mjb-note', 'Die Scouting-Daten konnten nicht geladen werden.')); return; }
-    if (!r.data.length) { box.replaceChildren(e_('p', 'mjb-note', 'Keine anstehenden Spiele.')); return; }
-    if (MS.scoutIdx >= r.data.length) MS.scoutIdx = 0;
-    const o = r.data[MS.scoutIdx];
-
-    // Gegner-Auswahl
-    const tabs = e_('div', 'mjb-tabs'); tabs.setAttribute('role', 'tablist');
-    r.data.forEach((x, i) => {
-      const b = e_('button', 'mjb-tab' + (i === MS.scoutIdx ? ' is-on' : ''));
-      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === MS.scoutIdx));
-      b.append(e_('span', 'k', i === 0 ? 'Nächster Gegner' : 'Danach'), e_('span', 'v', x.team), e_('span', 'k', `${MS.date(x.date)}${x.time ? ', ' + x.time + ' Uhr' : ''} · ${x.homeGame ? 'Heimspiel' : 'Auswärtsspiel'}`));
-      b.onclick = () => { MS.scoutIdx = i; dash.draw('scout'); };
-      tabs.append(b);
-    });
-
-    // Kurzprofil
-    const sum = (k) => o.players.reduce((s, p) => s + (p[k] || 0), 0);
-    const g7 = sum('sevenGoals'), a7 = sum('sevenAttempts');
-    const facts = e_('div', 'mjb-facts');
-    [['Eingesetzte Spieler', o.playersUsed], ['Ausgewertete Spiele', o.gamesAnalysed], ['Tore', sum('goals')],
-     ['7m Tore', a7 ? `${g7}/${a7}` : '–'], ['7m verworfen', a7 - g7], ['Zeitstrafen', sum('suspensions')], ['Gelbe Karten', sum('yellow')]]
-      .forEach(([k, v]) => { const d = e_('div', 'f'); d.append(e_('span', 'v', String(v)), e_('span', 'k', k)); facts.append(d); });
-
-    // Hinweise für die Taktik
-    const ps = o.players;
-    const top = [...ps].sort((a, b) => b.goals - a.goals).slice(0, 2);
-    const shooter = [...ps].filter((p) => p.sevenAttempts > 0).sort((a, b) => b.sevenAttempts - a.sevenAttempts)[0];
-    const hot = [...ps].filter((p) => p.games >= 2).sort((a, b) => b.perGame - a.perGame)[0];
-    const tips = e_('ul', 'mjb-tips');
-    if (top.length) tips.append(e_('li', null, `Gefährlichste Werfer: ${top.map((p) => `#${p.nr} ${p.name} (${p.goals} Tore)`).join(' und ')}.`));
-    if (hot && !top.includes(hot)) tips.append(e_('li', null, `Höchster Schnitt: #${hot.nr} ${hot.name} mit ${MS.num1(hot.perGame)} Toren pro Spiel.`));
-    if (shooter) tips.append(e_('li', null, `7-Meter-Schütze: meist #${shooter.nr} ${shooter.name} (${shooter.sevenGoals} von ${shooter.sevenAttempts} verwandelt).`));
-    const extra = ps.filter((p) => p.alsoPlays.length);
-    if (extra.length) tips.append(e_('li', null, `${extra.length} Spieler laufen zusätzlich in einer anderen Mannschaft des Vereins auf.`));
-
-    // Spielertabelle (sortierbar)
-    const k = MS.scoutSort.key, dir = MS.scoutSort.dir;
-    const rows = [...ps].sort((a, b) => {
-      const va = k === 'alsoPlays' ? a.alsoPlays.length : a[k], vb = k === 'alsoPlays' ? b.alsoPlays.length : b[k];
-      if (k === 'nr') return dir * (parseInt(va) - parseInt(vb));
-      if (typeof va === 'string') return dir * va.localeCompare(vb);
-      return dir * (va - vb) || b.goals - a.goals;
-    });
-    const wrap = e_('div', 'mjb-tablewrap mjb-scout-wrap'), table = e_('table', 'mjb-table mjb-scout'), thead = e_('thead'), hr = e_('tr'), tb = e_('tbody');
-    COLS.forEach(([key, label, cls]) => {
-      const th = e_('th', cls); const btn = e_('button', 'mjb-sort', label + (key === k ? (dir < 0 ? ' ▼' : ' ▲') : ''));
-      btn.type = 'button';
-      th.setAttribute('aria-sort', key === k ? (dir < 0 ? 'descending' : 'ascending') : 'none');
-      btn.onclick = () => { MS.scoutSort = { key, dir: key === k ? -dir : (key === 'name' || key === 'nr' ? 1 : -1) }; dash.draw('scout'); };
-      th.append(btn); hr.append(th);
-    });
-    thead.append(hr);
-    rows.forEach((p) => {
-      const tr = e_('tr');
-      COLS.forEach(([key, , cls, f]) => {
-        const td = e_('td', cls);
-        if (key === 'alsoPlays') {
-          td.className = 'l also';
-          if (!p.alsoPlays.length) td.textContent = '–';
-          else p.alsoPlays.forEach((a) => { const d = e_('div', null, `${a.team}: ${a.games} Sp., ${a.goals} Tore`); td.append(d); });
-        } else td.textContent = f(p);
-        if (key === 'name') td.classList.add('nm');
-        tr.append(td);
-      });
-      tb.append(tr);
-    });
-    table.append(thead, tb); wrap.append(table);
-
-    // Handy: Sortier-Auswahl und Spielerkarten
-    const sortbar = e_('label', 'mjb-sortbar'); sortbar.append(document.createTextNode('Sortieren nach'));
-    const sel = e_('select', 'dash-select'); sel.id = 'mjb-scout-sort';
-    [['goals', 'Tore'], ['perGame', 'Tore pro Spiel'], ['sevenGoals', '7m Tore'], ['suspensions', 'Zeitstrafen'], ['yellow', 'Gelbe Karten'], ['games', 'Spiele'], ['nr', 'Trikotnummer']].forEach(([v, t]) => sel.append(new Option(t, v)));
-    sel.value = [...sel.options].some((o) => o.value === k) ? k : 'goals';
-    sel.onchange = () => { MS.scoutSort = { key: sel.value, dir: sel.value === 'nr' ? 1 : -1 }; dash.draw('scout'); };
-    sortbar.append(sel);
-    const cards = e_('ul', 'mjb-pcards');
-    const maxGoals = Math.max(...ps.map((p) => p.goals));
-    rows.forEach((p) => {
-      const li = e_('li', 'mjb-pcard'), hd = e_('div', 'hd');
-      const crd = e_('span', 'crd');
-      for (let i = 0; i < p.yellow; i++) crd.append(e_('i', 'yc', ''));
-      for (let i = 0; i < p.red; i++) crd.append(e_('i', 'rc', ''));
-      if (p.yellow || p.red) crd.setAttribute('aria-label', `${p.yellow} Gelb, ${p.red} Rot`);
-      hd.append(e_('span', 'nr', p.nr), e_('span', 'nm', p.name), crd, e_('span', 'gp', `${p.games} ${p.games === 1 ? 'Spiel' : 'Spiele'}`));
-      const st = e_('div', 'st');
-      [['Tore', p.goals, p.goals === maxGoals && p.goals > 0], ['∅ Tore', MS.num1(p.perGame)],
-       [p.sevenMissed ? `7m · ${p.sevenMissed} vorbei` : '7m', p.sevenAttempts ? `${p.sevenGoals}/${p.sevenAttempts}` : '–'],
-       ['2 Min.', p.suspensions || '–', p.suspensions >= 3]]
-        .forEach(([lab, v, hot]) => { const d = e_('div', hot ? 'hot' : null); d.append(e_('b', null, String(v)), e_('span', null, lab)); st.append(d); });
-      li.append(hd, st);
-      if (p.alsoPlays.length) li.append(e_('div', 'also', 'Auch bei: ' + p.alsoPlays.map((a) => `${a.team} (${a.games} Sp., ${a.goals} Tore)`).join(' · ')));
-      cards.append(li);
-    });
-
-    box.replaceChildren(tabs, facts, tips, sortbar, cards, wrap,
-      e_('p', 'mjb-note', `Grundlage: alle ${o.gamesAnalysed} Spielberichte von ${o.team} in der Regionalliga männliche B-Jugend. „Spiele“ zählt jeden Spielberichtsbogen, auf dem der Spieler stand. „Auch im Einsatz bei“ zeigt weitere Mannschaften desselben Vereins in dieser Saison und fließt nicht in die Statistik ein. Namen sind gekürzt.`));
-  });
-</script>
-
-<script>
-  // ---------- Direkter Vergleich
-  const MV = window.MJB;
-  const el_ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const resultOf = (g, team) => {
-    const own = g.home === team ? g.homeGoals : g.awayGoals, opp = g.home === team ? g.awayGoals : g.homeGoals;
-    return { own, opp, r: own > opp ? 'S' : own === opp ? 'U' : 'N', home: g.home === team };
-  };
-  const resSpan = (x) => el_('span', 'mjb-res ' + x.r, `${x.own}:${x.opp} ${x.home ? '(H)' : '(A)'}`);
-
-  dash.draw('compare', (box) => {
-    const t = dash.data('tabelle'), k = dash.data('kennzahlen'), sp = dash.data('spiele'), ts = dash.data('torschuetzen'), fm = dash.data('form');
-    if ([t, sp].some((x) => x.status === 'loading')) return;
-    if (t.status !== 'ok' || sp.status !== 'ok') { box.replaceChildren(el_('p', 'mjb-note', 'Der direkte Vergleich konnte nicht geladen werden.')); return; }
-    const A = MV.team, B = MV.opp;
-    if (!B || B === A) { box.replaceChildren(el_('p', 'mjb-note', 'Wähle oben einen Gegner aus.')); return; }
-    const ta = t.data.find((x) => x.team === A), tb = t.data.find((x) => x.team === B);
-    const ka = k.status === 'ok' && k.data ? k.data.find((x) => x.team === A) : null, kb = k.status === 'ok' && k.data ? k.data.find((x) => x.team === B) : null;
-    if (!ta || !tb) { box.replaceChildren(el_('p', 'mjb-note', 'Für dieses Team gibt es keine Tabellendaten.')); return; }
-    const parts = [];
-
-    const next = sp.data.filter((g) => !g.played && [g.home, g.away].includes(A) && [g.home, g.away].includes(B)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))[0];
-    const head = el_('div', 'mjb-vs');
-    head.append(el_('span', 'tn a', A), el_('span', 'mid', 'vs.'), el_('span', 'tn b', B));
-    parts.push(el_('h3', null, 'Direkter Vergleich'), head);
-    const homeA = next ? next.home === A : true;
-    const pr = MV.predict(A, B, homeA);
-    if (pr) {
-      const box = el_('div', 'mjb-progn');
-      const H = homeA ? A : B, G = homeA ? B : A, sH = homeA ? pr.tipA : pr.tipB, sG = homeA ? pr.tipB : pr.tipA;
-      const tip = el_('div', 'tip'), sc = el_('div', 'score');
-      sc.append(el_('span', null, sH), el_('span', 'sep', ':'), el_('span', null, sG));
-      tip.append(el_('span', 't', H), sc, el_('span', 't b', G));
-      const hits = MV.modelHits();
-      const fmtD = (v) => (v > 0 ? '+' : '') + v;
-      const meta = el_('p', 'meta', `Erwartete Tore: ${MV.num1(homeA ? pr.la : pr.lb)} zu ${MV.num1(homeA ? pr.lb : pr.la)}. Realistische Spanne der Tordifferenz aus Sicht von ${MV.short(A)}: ${fmtD(pr.lo)} bis ${fmtD(pr.hi)} Tore (80 % der Fälle). Zweitmeinung Elo-Rating: ${Math.round(pr.eloA * 100)} % Siegchance für ${MV.short(A)}.`);
-      const det = el_('details'); det.append(el_('summary', null, 'Wie wird gerechnet?'),
-        el_('p', null, 'Poisson-Modell nach Maher (Grundlage des Dixon-Coles-Modells): Für jedes Team werden Angriffs- und Abwehrstärke aus allen bisherigen Ergebnissen geschätzt und um die Stärke der jeweiligen Gegner bereinigt. Erwartete Tore = Ligaschnitt × Heimvorteil × eigener Angriff × gegnerische Abwehr. Daraus ergeben sich die Wahrscheinlichkeiten für Sieg, Remis und Niederlage. Weil erst wenige Spiele gespielt sind, werden die Stärken zum Ligaschnitt hin gedämpft. Das Elo-Rating bewertet jedes Ergebnis nach Gegnerstärke und Tordifferenz und dient als unabhängige Zweitmeinung.'),
-        el_('p', null, hits ? `Rückblickend hätte das Modell bei ${hits.hit} von ${hits.n} bisherigen Spielen ohne Remis den Sieger richtig getippt. Diese Quote ist geschönt, weil die Spiele selbst ins Modell eingeflossen sind. Kader, Verletzungen und Tagesform kennt das Modell nicht.` : ''));
-      box.append(el_('h4', null, 'Ergebnis-Tipp'), tip, MV.probBar(pr, A, B, !homeA), meta, det);
-      parts.push(box);
-    }
-    if (next) parts.push(el_('p', 'mjb-note', `Nächstes Duell: ${MV.date(next.date)}${next.time ? ', ' + next.time + ' Uhr' : ''}, ${next.home === A ? 'Heimspiel' : 'Auswärtsspiel'} für ${MV.short(A)}`));
-
-    const fmt = (v, d) => v == null || isNaN(v) ? '—' : d3.format('.' + d + 'f')(v).replace('.', ',');
-    const n = t.data.length;
-    const metrics = [
-      ['Tabellenplatz', ta.rank, tb.rank, (v) => v + '.', 'low', (v) => (n + 1 - v) / n],
-      ['Punkte pro Spiel', ta.pts / ta.games, tb.pts / tb.games, (v) => fmt(v, 2), 'high'],
-      ['Siege', ta.w, tb.w, (v) => String(v), 'high'],
-      ['Tore pro Spiel', ka && ka.toreSchnitt, kb && kb.toreSchnitt, (v) => fmt(v, 1), 'high'],
-      ['Gegentore pro Spiel', ka && ka.gegentoreSchnitt, kb && kb.gegentoreSchnitt, (v) => fmt(v, 1), 'low'],
-      ['Tordifferenz pro Spiel', ta.diff / ta.games, tb.diff / tb.games, (v) => (v > 0 ? '+' : '') + fmt(v, 1), 'high'],
-      ['7-Meter-Quote', ka && ka.siebenQuote, kb && kb.siebenQuote, (v) => fmt(v, 1) + ' %', 'high'],
-      ['2 Min. pro Spiel', ka && ka.strafenSchnitt, kb && kb.strafenSchnitt, (v) => fmt(v, 1), 'low']
+  // ================= Unser Team =================
+  function renderTeam() {
+    const x = S.x, st = x.stats[S.team], all = Object.values(x.stats);
+    const rankOf = (k, asc) => [...all].sort((a, b) => asc ? a[k] - b[k] : b[k] - a[k]).findIndex((s) => s.team === S.team) + 1;
+    const ps = S.d.spieler.filter((p) => p.team === S.team), top = [...ps].sort((a, b) => b.goals - a.goals)[0];
+    const lgRank = top ? 1 + S.d.spieler.filter((p) => p.goals > top.goals).length : null;
+    const kp = [
+      ['Punkte', `${st.pts}`, `${st.w} S · ${st.d} U · ${st.l} N in ${st.games} Spielen`],
+      ['Tore pro Spiel', n1(st.gfAvg), `${rankOf('gfAvg')}. bester Angriff`],
+      ['Gegentore pro Spiel', n1(st.gaAvg), `${rankOf('gaAvg', true)}. beste Abwehr`],
+      ['7-Meter-Quote', pc(st.sevenRate), `${st.sevenG} von ${st.sevenA} verwandelt`],
+      ['2 Min. pro Spiel', n1(st.suspAvg), `${st.susp} Zeitstrafen · ${rankOf('suspAvg', true)}. fairstes Team`],
+      ['Bester Werfer', top ? `${top.goals} Tore` : '–', top ? `#${top.nr} ${top.name} · Platz ${lgRank} der Liga` : '']
     ];
-    const mWrap = el_('div');
-    let winsA = 0, winsB = 0;
+    $('kpis').replaceChildren(...kp.map(([k, v, s], i) => { const c = el('div', 'kpi'), vv = el('span', 'v', v); c.append(el('span', 'k', k), vv, el('span', 's', s)); requestAnimationFrame(() => countUp(vv, 'k' + i)); return c; }));
+    $('lgTeam').textContent = short(S.team);
+    const no = x.nextOpps(S.team)[S.oppIdx] || x.nextOpps(S.team)[0];
+    $('lgOppWrap').hidden = !no; if (no) $('lgOpp').textContent = `${short(no.opp)} (nächster Gegner)`;
+    const kader = $('kader');
+    kader.replaceChildren(el('h3', null, `Kader und Werfer · ${ps.length} eingesetzte Spieler`),
+      el('p', 'note', 'Alle Spieler laut Spielberichten der Regionalliga. Spiele = auf dem Spielberichtsbogen. Spaltenkopf antippen zum Sortieren.'),
+      ...players(ps, 'team'));
+    drawResults(); drawRank();
+  }
+
+  // ================= Nächste Gegner =================
+  function renderOpp() {
+    const x = S.x, list = x.nextOpps(S.team), tabs = $('opps'), body = $('oppBody');
+    $('oppTitle').textContent = `Die nächsten Gegner von ${S.team}`;
+    if (!list.length) { tabs.replaceChildren(); body.replaceChildren(el('p', 'note', 'Keine anstehenden Spiele.')); return; }
+    if (S.oppIdx >= list.length) S.oppIdx = 0;
+    tabs.replaceChildren(...list.map((o, i) => {
+      const b = el('button', 'opp-tab' + (i === S.oppIdx ? ' on' : '')); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === S.oppIdx));
+      const p = x.predict(S.team, o.opp, o.home);
+      b.append(el('span', 'k', `${i === 0 ? 'Nächster Gegner' : 'Danach'} · ${dLong(o.g.date)}${o.g.time ? ', ' + o.g.time : ''} · ${o.home ? 'Heim' : 'Auswärts'}`), el('span', 'v', o.opp),
+        el('span', 'k', p ? `Tipp ${o.home ? Math.round(p.la) : Math.round(p.lb)}:${o.home ? Math.round(p.lb) : Math.round(p.la)} · Siegchance ${Math.round(p.w * 100)} %` : ''));
+      b.onclick = () => { S.oppIdx = i; renderOpp(); $('lgOppWrap').hidden = false; $('lgOpp').textContent = `${short(o.opp)} (nächster Gegner)`; drawRank(); drawLiga(); };
+      return b;
+    }));
+    const o = list[S.oppIdx], A = S.team, B = o.opp, sa = x.stats[A], sb = x.stats[B], p = x.predict(A, B, o.home);
+
+    // Prognose
+    const pr = el('div', 'progn');
+    if (p) {
+      const H = o.home ? A : B, G = o.home ? B : A, lh = o.home ? p.la : p.lb, lg = o.home ? p.lb : p.la;
+      const row = el('div', 'score-row'), sc = el('div', 'score');
+      sc.append(el('span', null, Math.round(lh)), el('span', 'sep', ':'), el('span', null, Math.round(lg)));
+      row.append(el('span', 't ' + (o.home ? 'me' : 'op'), brk(H)), sc, el('span', 't b ' + (o.home ? 'op' : 'me'), brk(G)));
+      // Balken in Anzeige-Reihenfolge (Heim links)
+      const segs = o.home ? [['me', p.w, `Sieg ${short(A)}`], ['dr', p.d, 'Remis'], ['op', p.l, `Sieg ${short(B)}`]] : [['op', p.l, `Sieg ${short(B)}`], ['dr', p.d, 'Remis'], ['me', p.w, `Sieg ${short(A)}`]];
+      const prob = el('div', 'prob'), bar = el('div', 'bar'), lgd = el('div', 'lg');
+      bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', segs.map((s) => `${s[2]} ${Math.round(s[1] * 100)} %`).join(', '));
+      segs.forEach(([c, v, t], i) => { const seg = el('i', c); seg.style.width = (v * 100) + '%'; bar.append(seg);
+        const s = el('span', c); s.style.textAlign = ['left', 'center', 'right'][i]; s.append(el('b', null, Math.round(v * 100) + ' %'), el('br'), t); lgd.append(s); });
+      prob.append(bar, lgd);
+      const fd = (v) => (v > 0 ? '+' : '') + v;
+      const det = el('details'); det.append(el('summary', null, 'Wie wird gerechnet?'),
+        el('p', null, 'Poisson-Modell nach Maher, die Grundlage des Dixon-Coles-Modells: Für jedes Team werden Angriffs- und Abwehrstärke aus allen bisherigen Ergebnissen geschätzt und um die Stärke der Gegner bereinigt. Erwartete Tore = Ligaschnitt × Heimvorteil × eigener Angriff × gegnerische Abwehr. Daraus folgen die Wahrscheinlichkeiten. Bei wenigen Spielen werden die Stärken zum Ligaschnitt gedämpft. Das Elo-Rating wertet jedes Ergebnis nach Gegnerstärke und Tordifferenz und ist eine unabhängige Zweitmeinung.'),
+        el('p', null, `Rückblickend hätte das Modell bei ${x.hits.hit} von ${x.hits.tot} Spielen ohne Remis den Sieger richtig getippt. Diese Quote ist geschönt, weil diese Spiele ins Modell eingeflossen sind. Kader, Verletzungen und Tagesform kennt das Modell nicht.`));
+      pr.append(el('h4', null, `Ergebnis-Tipp · ${dLong(o.g.date)}${o.g.time ? ', ' + o.g.time + ' Uhr' : ''}`), row, prob,
+        el('p', 'meta', `Erwartete Tore ${n1(lh)} zu ${n1(lg)}. Realistische Spanne der Tordifferenz für ${short(A)}: ${fd(p.lo)} bis ${fd(p.hi)} (80 % der Fälle). Zweitmeinung Elo: ${Math.round(p.elo * 100)} % Siegchance für ${short(A)}.`), det);
+    }
+
+    // Direkter Vergleich
+    const cmp = el('div', 'card');
+    const head = el('div', 'vs'); head.append(el('span', 'tn a is-team', A), el('span', 'mid', 'vs.'), el('span', 'tn is-opp', B));
+    const metrics = [['Tabellenplatz', sa.rank, sb.rank, (v) => v + '.', 'low', (v) => (x.teams.length + 1 - v) / x.teams.length],
+      ['Punkte pro Spiel', sa.pts / sa.games, sb.pts / sb.games, n2, 'high'], ['Tore pro Spiel', sa.gfAvg, sb.gfAvg, n1, 'high'],
+      ['Gegentore pro Spiel', sa.gaAvg, sb.gaAvg, n1, 'low'], ['Tordifferenz pro Spiel', sa.diff / sa.games, sb.diff / sb.games, (v) => (v > 0 ? '+' : '') + n1(v), 'high'],
+      ['7-Meter-Quote', sa.sevenRate, sb.sevenRate, pc, 'high'], ['2 Min. pro Spiel', sa.suspAvg, sb.suspAvg, n1, 'low']];
+    let wa = 0, wb = 0; const mw = el('div');
     metrics.forEach(([lab, va, vb, f, better, share]) => {
       if (va == null || vb == null || isNaN(va) || isNaN(vb)) return;
-      const row = el_('div', 'mjb-mrow');
-      const maxAbs = Math.max(Math.abs(va), Math.abs(vb)) || 1;
-      const aWin = better === 'high' ? va > vb : va < vb, bWin = better === 'high' ? vb > va : vb < va;
-      if (aWin) winsA++; if (bWin) winsB++;
-      const side = (v, cls, win) => {
-        const s = el_('div', 'side ' + cls + (win ? ' win' : ''));
-        const bar = el_('span', 'bar'); bar.style.width = ((share ? share(v) : Math.abs(v) / maxAbs) * 55) + '%';
-        s.append(bar, el_('span', 'val', f(v)));
-        return s;
-      };
-      row.append(side(va, 'a', aWin), el_('span', 'lab', lab), side(vb, 'b', bWin));
-      mWrap.append(row);
+      const aw = better === 'high' ? va > vb : va < vb, bw = better === 'high' ? vb > va : vb < va; if (aw) wa++; if (bw) wb++;
+      const mx = Math.max(Math.abs(va), Math.abs(vb)) || 1;
+      const side = (v, c, win) => { const s = el('div', `side ${c}${win ? ' win' : ''}`), bar = el('span', 'bar'); bar.style.width = ((share ? share(v) : Math.abs(v) / mx) * 55) + '%'; s.append(bar, el('span', 'val', f(v))); return s; };
+      const r = el('div', 'mrow'); r.append(side(va, 'a', aw), el('span', 'lab', lab), side(vb, 'b', bw)); mw.append(r);
     });
-    const tot = winsA + winsB;
-    const summary = winsA > winsB ? `${MV.short(A)} liegt in ${winsA} von ${tot} Werten vorn.` : winsB > winsA ? `${MV.short(B)} liegt in ${winsB} von ${tot} Werten vorn.` : 'Beide Teams liegen gleichauf.';
-    parts.push(el_('p', 'mjb-note', summary + ' Der bessere Wert ist jeweils grün.'), mWrap);
-
-    if (fm.status === 'ok' && fm.data) {
-      const fr = el_('div', 'mjb-vs');
-      const dots = (team, cls) => { const w = el_('span', cls); const f = fm.data.find((x) => x.team === team); const inner = el_('span', 'mjb-form'); (f && f.form ? f.form.split(' ') : []).forEach((c) => inner.append(el_('i', c, c))); w.append(inner); return w; };
-      fr.append(dots(A, 'a'), el_('span', 'mid', 'Form'), dots(B, 'b'));
-      parts.push(fr);
-    }
-
-    const h2h = sp.data.filter((g) => g.played && [g.home, g.away].includes(A) && [g.home, g.away].includes(B));
-    const dSec = el_('div'); dSec.append(el_('h4', null, 'Duelle in dieser Saison'));
-    if (!h2h.length) dSec.append(el_('p', 'mjb-note', 'Die beiden Teams haben in dieser Saison noch nicht gegeneinander gespielt.'));
-    else h2h.forEach((g) => { const p = el_('p', null); p.style.margin = '0'; p.append(el_('span', 'mjb-note', MV.date(g.date) + ': '), document.createTextNode(`${g.home} – ${g.away} `), el_('b', null, `${g.homeGoals}:${g.awayGoals}`)); dSec.append(p); });
-    parts.push(dSec);
-
-    const oppMap = (team) => { const m = new Map(); sp.data.filter((g) => g.played && (g.home === team || g.away === team)).forEach((g) => { const o = g.home === team ? g.away : g.home; if (o === A || o === B) return; if (!m.has(o)) m.set(o, []); m.get(o).push(resultOf(g, team)); }); return m; };
-    const ma = oppMap(A), mb = oppMap(B);
-    const rk = (x) => (t.data.find((r) => r.team === x) || {}).rank || 99;
-    const common = [...ma.keys()].filter((o) => mb.has(o)).sort((x, y) => rk(x) - rk(y));
-    const cSec = el_('div'); cSec.append(el_('h4', null, 'Gemeinsame Gegner'));
-    if (!common.length) cSec.append(el_('p', 'mjb-note', 'Noch keine gemeinsamen Gegner.'));
+    const fr = el('div', 'vs'); const fa = el('span', 'a'); fa.append(formDots(x.results[A].slice(-5))); const fb = el('span'); fb.append(formDots(x.results[B].slice(-5)));
+    fr.append(fa, el('span', 'mid', 'Form'), fb);
+    const h2h = x.results[A].filter((r) => r.vs === B), dSec = el('div'); dSec.append(el('h4', null, 'Duelle in dieser Saison'));
+    if (!h2h.length) dSec.append(el('p', 'note', 'Noch kein Duell in dieser Saison.'));
+    else h2h.forEach((r) => { const q = el('p'); q.style.margin = '0'; q.append(el('span', 'muted', dLong(r.g.date) + ': '), `${r.g.home} – ${r.g.away} `, el('b', null, `${r.g.homeGoals}:${r.g.awayGoals}`)); dSec.append(q); });
+    const map = (t) => { const m = new Map(); x.results[t].forEach((r) => { if (r.vs === A || r.vs === B) return; if (!m.has(r.vs)) m.set(r.vs, []); m.get(r.vs).push(r); }); return m; };
+    const ma = map(A), mb = map(B), common = [...ma.keys()].filter((k) => mb.has(k)).sort((p1, p2) => x.stats[p1].rank - x.stats[p2].rank);
+    const cSec = el('div'); cSec.append(el('h4', null, 'Gemeinsame Gegner'));
+    if (!common.length) cSec.append(el('p', 'note', 'Noch keine gemeinsamen Gegner.'));
     else {
-      const score = (arr) => arr.reduce((s, x) => s + (x.r === 'S' ? 2 : x.r === 'U' ? 1 : 0), 0);
-      const diff = (arr) => arr.reduce((s, x) => s + x.own - x.opp, 0);
-      let pa = 0, pb = 0, da = 0, db = 0;
-      const wrap = el_('div', 'mjb-tablewrap'), table = el_('table', 'mjb-table'), thead = el_('thead'), tr0 = el_('tr'), tbody = el_('tbody');
-      tr0.append(el_('th', 'l', 'Gegner'), el_('th', 'l', MV.short(A)), el_('th', 'l', MV.short(B))); thead.append(tr0);
-      common.forEach((o) => {
-        const ra = ma.get(o), rb = mb.get(o); pa += score(ra); pb += score(rb); da += diff(ra); db += diff(rb);
-        const tr = el_('tr'), c2 = el_('td', 'l'), c3 = el_('td', 'l');
-        ra.forEach((x, i) => { if (i) c2.append(document.createTextNode(', ')); c2.append(resSpan(x)); });
-        rb.forEach((x, i) => { if (i) c3.append(document.createTextNode(', ')); c3.append(resSpan(x)); });
-        tr.append(el_('td', 'l', MV.short(o)), c2, c3); tbody.append(tr);
-      });
-      table.append(thead, tbody); wrap.append(table);
-      const sd = (v) => (v > 0 ? '+' : '') + v;
-      cSec.append(wrap, el_('p', 'mjb-note', `Gegen diese ${common.length} gemeinsamen Gegner: ${MV.short(A)} ${pa} Punkte (Tordifferenz ${sd(da)}), ${MV.short(B)} ${pb} Punkte (${sd(db)}).`));
+      const pts = (arr) => d3.sum(arr, (r) => r.r === 'S' ? 2 : r.r === 'U' ? 1 : 0), df = (arr) => d3.sum(arr, (r) => r.own - r.opp), sd = (v) => (v > 0 ? '+' : '') + v;
+      const tw = el('div', 'tw'), t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
+      hr.append(el('th', 'l', 'Gemeinsamer Gegner'), el('th', 'l wr is-team', short(A)), el('th', 'l wr is-opp', short(B))); th.append(hr);
+      const cell = (arr) => { const td = el('td', 'l wr'); arr.forEach((r, i) => { if (i) td.append(', '); td.append(el('span', 'res ' + r.r, `${r.own}:${r.opp} ${r.home ? '(H)' : '(A)'}`)); }); return td; };
+      common.forEach((k) => { const tr = el('tr'); tr.append(el('td', 'l wr', brk(short(k))), cell(ma.get(k)), cell(mb.get(k))); tb.append(tr); });
+      t.append(th, tb); tw.append(t);
+      const A_ = common.flatMap((k) => ma.get(k)), B_ = common.flatMap((k) => mb.get(k));
+      cSec.append(tw, el('p', 'note', `Gegen diese ${common.length} Gegner: ${short(A)} ${pts(A_)} Punkte (${sd(df(A_))} Tore), ${short(B)} ${pts(B_)} Punkte (${sd(df(B_))} Tore).`));
     }
-    parts.push(cSec);
+    cmp.append(el('h3', null, 'Direkter Vergleich'), head,
+      el('p', 'note', wa > wb ? `${short(A)} liegt in ${wa} von ${wa + wb} Werten vorn.` : wb > wa ? `${short(B)} liegt in ${wb} von ${wa + wb} Werten vorn.` : 'Beide Teams liegen gleichauf.'),
+      mw, fr, dSec, cSec);
 
-    if (ts.status === 'ok') {
-      const two = el_('div', 'mjb-two');
-      [A, B].forEach((team) => {
-        const col = el_('div'); col.append(el_('h4', null, 'Top-Werfer ' + MV.short(team)));
-        const top = ts.data.filter((p) => p.team === team).sort((a, b) => b.goals - a.goals).slice(0, 3);
-        if (!top.length) col.append(el_('p', 'mjb-note', 'Keine Daten'));
-        else { const ol = el_('ol'); top.forEach((p) => ol.append(el_('li', null, `${p.name}, ${p.goals} Tore`))); col.append(ol); }
-        two.append(col);
-      });
-      parts.push(two);
-    }
-    box.replaceChildren(...parts);
-  });
+    // Scouting
+    const ps = S.d.spieler.filter((q) => q.team === B), sum = (k) => d3.sum(ps, (q) => q[k]);
+    const facts = el('div', 'facts');
+    [['Eingesetzte Spieler', ps.length], ['Spiele', sb.games], ['Tore', sb.gf], ['7m Tore', sb.sevenA ? `${sb.sevenG}/${sb.sevenA}` : '–'], ['Zeitstrafen', sum('suspensions')], ['Gelbe Karten', sum('yellow')]]
+      .forEach(([k, v]) => { const f = el('div'); f.append(el('b', null, String(v)), el('span', null, k)); facts.append(f); });
+    const tips = el('ul', 'tips'), byG = [...ps].sort((a, b2) => b2.goals - a.goals);
+    if (byG.length) tips.append(el('li', null, `Gefährlichste Werfer: ${byG.slice(0, 2).map((q) => `#${q.nr} ${q.name} (${q.goals} Tore)`).join(' und ')}.`));
+    const hot = ps.filter((q) => q.games >= 2).sort((a, b2) => b2.goals / b2.games - a.goals / a.games)[0];
+    if (hot && !byG.slice(0, 2).includes(hot)) tips.append(el('li', null, `Höchster Schnitt: #${hot.nr} ${hot.name} mit ${n1(hot.goals / hot.games)} Toren pro Spiel.`));
+    const sh = ps.filter((q) => q.sevenAttempts).sort((a, b2) => b2.sevenAttempts - a.sevenAttempts)[0];
+    if (sh) tips.append(el('li', null, `7-Meter meist von #${sh.nr} ${sh.name} (${sh.sevenGoals} von ${sh.sevenAttempts} verwandelt).`));
+    const hard = ps.filter((q) => q.suspensions >= 3).sort((a, b2) => b2.suspensions - a.suspensions);
+    if (hard.length) tips.append(el('li', null, `Viele Zeitstrafen: ${hard.slice(0, 3).map((q) => `#${q.nr} ${q.name} (${q.suspensions})`).join(', ')}.`));
+    const ext = ps.filter((q) => q.alsoPlays.length).length;
+    if (ext) tips.append(el('li', null, `${ext} Spieler laufen zusätzlich in einer anderen Mannschaft des Vereins auf.`));
+    const sc = el('div', 'card players pl-opp');
+    sc.append(el('h3', null, `Scouting: Spieler von ${B}`), facts, tips, ...players(ps, 'opp'),
+      el('p', 'note', '„Auch bei“ zeigt weitere Mannschaften desselben Vereins in dieser Saison (nur Herren, A-, B- und C-Jugend im HVNB). Diese Einsätze zählen nicht in die Werte der Tabelle.'));
+    body.replaceChildren(...(p ? [pr] : []), cmp, sc);
+  }
 
-  // Aktualisieren-Knopf: lädt die neuesten veröffentlichten Daten
-  document.querySelectorAll('#mjb-refresh').forEach((b) => b.addEventListener('click', () => {
-    if (window.siteRefresh) window.siteRefresh(b);
-    else ['tabelle', 'spiele', 'torschuetzen', 'siebenmeter', 'teamstatistik'].forEach((id) => dash.refresh(id));
-  }));
-</script>
-
-<script>
-  // ---------- Diagramme
-  const M3 = window.MJB;
-  const C0 = () => dash.colors[0], C1 = () => dash.colors[1] || dash.colors[0];
-  const failBox = (el, t) => { const p = document.createElement('p'); p.className = 'mjb-note'; p.textContent = t; el.replaceChildren(p); };
-  const svgIn = (el, w, h, label) => {
-    el.querySelectorAll('svg').forEach((s) => s.remove());
-    const svg = d3.select(el).insert('svg', ':first-child').attr('width', w).attr('height', h).attr('viewBox', `0 0 ${w} ${h}`).attr('role', 'img').attr('aria-label', label);
-    return svg;
-  };
-  const styleAxis = (g) => { g.selectAll('text').attr('font-size', null).attr('font-family', null); return g; };
-
-  // Tabellenverlauf
-  dash.draw('chartVerlauf', (el) => {
-    const r = dash.data('verlauf');
-    if (r.status === 'loading' || r.data == null) return;
-    if (r.status !== 'ok' || !r.data.length) return failBox(el, 'Der Tabellenverlauf konnte nicht berechnet werden.');
-    const W = el.clientWidth || 360, H = 280, m = { t: 12, r: 16, b: 28, l: 30 };
-    const parse = d3.utcParse('%Y-%m-%d');
-    const data = r.data.map((d) => ({ ...d, dt: parse(d.datum) }));
-    const n = d3.max(data, (d) => d.platz);
-    const x = d3.scaleUtc().domain(d3.extent(data, (d) => d.dt)).range([m.l, W - m.r]);
-    const y = d3.scaleLinear().domain([1, n]).range([m.t, H - m.b]);
-    const svg = svgIn(el, W, H, 'Liniendiagramm: Tabellenplatz je Team nach jedem Spielwochenende');
-    svg.append('g').attr('class', 'grid').selectAll('line').data(d3.range(1, n + 1)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y);
-    styleAxis(svg.append('g').attr('transform', `translate(${m.l - 6},0)`).call(d3.axisLeft(y).tickValues(d3.range(1, n + 1)).tickSize(0)).call((g) => g.select('.domain').remove()));
-    styleAxis(svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 90))).tickFormat(d3.utcFormat('%d.%m.'))));
-    const byTeam = d3.group(data, (d) => d.team);
-    const line = d3.line().x((d) => x(d.dt)).y((d) => y(d.platz));
-    const others = [...byTeam].filter(([t]) => t !== M3.team), mine = byTeam.get(M3.team) || [];
-    svg.append('g').selectAll('path').data(others).join('path').attr('d', ([, v]) => line(v)).attr('fill', 'none').style('stroke', 'var(--cds-chart-muted)').attr('stroke-width', 1.25);
-    svg.append('path').attr('d', line(mine)).attr('fill', 'none').style('stroke', C0()).attr('stroke-width', 3.5).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round').attr('pathLength', 1).attr('class', M3.anim('verlauf') ? 'anim-line' : null);
-    svg.append('g').selectAll('circle').data(mine).join('circle').attr('cx', (d) => x(d.dt)).attr('cy', (d) => y(d.platz)).attr('r', 4).style('fill', C0()).style('stroke', 'var(--color-bg)').attr('stroke-width', 1.5);
-    const last = mine[mine.length - 1];
-    if (last) svg.append('text').attr('class', 'lbl-strong').attr('x', x(last.dt)).attr('y', y(last.platz) - 9).attr('text-anchor', 'end').text(last.platz + '.');
-    const tip = M3.tip(el); const dates = [...new Set(data.map((d) => +d.dt))].sort((a, b) => a - b);
-    const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('hidden', true);
-    const move = (ev) => {
-      const [px] = d3.pointer(ev.touches ? ev.touches[0] : ev, svg.node());
-      const t = dates.reduce((a, b) => Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a);
-      const at = data.filter((d) => +d.dt === t).sort((a, b) => a.platz - b.platz);
-      const me = at.find((d) => d.team === M3.team);
-      guide.attr('x1', x(t)).attr('x2', x(t)).attr('hidden', null);
-      tip.show(ev, [`nach dem ${d3.utcFormat('%d.%m.%Y')(new Date(t))}`, me ? `${M3.short(me.team)}: Platz ${me.platz}, ${me.punkte} Punkte (${me.spiele} Sp.)` : '', `Spitze: ${M3.short(at[0].team)}, ${at[0].punkte} Punkte`]);
-    };
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
-      .on('mousemove touchstart touchmove', move).on('mouseleave touchend', () => { tip.hide(); guide.attr('hidden', true); });
-  });
-
-  // Angriff gegen Abwehr
-  dash.draw('chartScatter', (el) => {
-    const r = dash.data('kennzahlen');
-    if (r.status === 'loading' || r.data == null) return;
-    if (r.status !== 'ok' || !r.data.length) return failBox(el, 'Die Kennzahlen konnten nicht berechnet werden.');
-    const W = el.clientWidth || 360, H = 310, m = { t: 30, r: 18, b: 40, l: 44 };
-    const d = r.data;
-    const x = d3.scaleLinear().domain(d3.extent(d, (v) => v.toreSchnitt)).nice().range([m.l, W - m.r]);
-    const y = d3.scaleLinear().domain(d3.extent(d, (v) => v.gegentoreSchnitt)).nice().range([m.t, H - m.b]);
-    const svg = svgIn(el, W, H, 'Streudiagramm: Tore pro Spiel gegen Gegentore pro Spiel je Team');
-    styleAxis(svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 80))).tickFormat((v) => String(v).replace('.', ','))));
-    styleAxis(svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => String(v).replace('.', ','))));
-    svg.append('text').attr('x', W - m.r).attr('y', H - 6).attr('text-anchor', 'end').text('eigene Tore pro Spiel →');
-    svg.append('text').attr('x', 0).attr('y', 12).attr('text-anchor', 'start').text('Gegentore pro Spiel (oben = weniger)');
-    const mx = d3.mean(d, (v) => v.toreSchnitt), my = d3.mean(d, (v) => v.gegentoreSchnitt);
-    svg.append('line').attr('x1', x(mx)).attr('x2', x(mx)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 4');
-    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(my)).attr('y2', y(my)).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 4');
-    const tip = M3.tip(el);
-    const g = svg.append('g').selectAll('g').data([...d].sort((a, b) => (a.team === M3.team) - (b.team === M3.team))).join('g').attr('transform', (v) => `translate(${x(v.toreSchnitt)},${y(v.gegentoreSchnitt)})`);
-    const popS = M3.anim('scatter');
-    g.append('circle').attr('class', popS ? 'anim-pop' : null).style('animation-delay', (v, i) => i * 40 + 'ms').attr('r', (v) => v.team === M3.team ? 8 : 5.5).style('fill', (v) => v.team === M3.team ? C0() : 'var(--cds-chart-muted)').style('stroke', 'var(--color-bg)').attr('stroke-width', 1.5);
-    g.append('text').attr('class', (v) => v.team === M3.team ? 'lbl-strong' : null).attr('y', -9)
-      .attr('text-anchor', (v) => x(v.toreSchnitt) > W - 90 ? 'end' : x(v.toreSchnitt) < m.l + 60 ? 'start' : 'middle').text((v) => M3.short(v.team));
-    g.append('circle').attr('r', 14).attr('fill', 'transparent').style('cursor', 'pointer')
-      .on('mousemove touchstart', (ev, v) => tip.show(ev, [v.team, `${M3.num1(v.toreSchnitt)} Tore, ${M3.num1(v.gegentoreSchnitt)} Gegentore pro Spiel`]))
-      .on('mouseleave touchend', () => tip.hide());
-  });
-
-  // Ergebnisse des Teams
-  dash.draw('chartResults', (el) => {
-    const r = dash.data('spiele');
-    if (r.status === 'loading') return;
-    if (r.status !== 'ok') return failBox(el, 'Der Spielplan konnte nicht geladen werden.');
-    const games = r.data.filter((g) => g.played && (g.home === M3.team || g.away === M3.team)).sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((g) => {
-      const home = g.home === M3.team; const own = home ? g.homeGoals : g.awayGoals, opp = home ? g.awayGoals : g.homeGoals;
-      return { ...g, home: home, opp: home ? g.away : g.home, own, oppG: opp, diff: own - opp };
+  // ================= Spielerliste (Tabelle am Computer, Karten am Handy) =================
+  const COLS = [['nr', 'Nr.', 'l'], ['name', 'Spieler', 'l'], ['games', 'Sp.', ''], ['goals', 'Tore', ''], ['avg', '∅', ''], ['sevenGoals', '7m', ''], ['sevenMissed', '7m vorbei', 'x'], ['suspensions', '2 Min.', ''], ['yellow', 'Gelb', ''], ['red', 'Rot', ''], ['also', 'Auch bei', 'l']];
+  function players(list, kind) {
+    const so = S.sort[kind], rerender = kind === 'team' ? renderTeam : renderOpp;
+    const val = (p, k) => k === 'avg' ? p.goals / p.games : k === 'also' ? p.alsoPlays.length : k === 'nr' ? parseInt(p.nr) || 0 : p[k];
+    const rows = [...list].sort((a, b) => { const va = val(a, so.key), vb = val(b, so.key); return typeof va === 'string' ? so.dir * va.localeCompare(vb) : so.dir * (va - vb) || b.goals - a.goals; });
+    const maxG = d3.max(list, (p) => p.goals) || 0;
+    // Handy
+    const bar = el('label', 'sortbar'); bar.append('Sortieren nach');
+    const sel = el('select'); sel.id = 'sort-' + kind;
+    [['goals', 'Tore'], ['avg', 'Tore pro Spiel'], ['sevenGoals', '7m Tore'], ['suspensions', 'Zeitstrafen'], ['yellow', 'Gelbe Karten'], ['games', 'Spiele'], ['nr', 'Trikotnummer']].forEach(([v, t]) => sel.append(new Option(t, v)));
+    sel.value = [...sel.options].some((o) => o.value === so.key) ? so.key : 'goals';
+    sel.onchange = () => { S.sort[kind] = { key: sel.value, dir: sel.value === 'nr' ? 1 : -1 }; rerender(); };
+    bar.append(sel);
+    const cards = el('ul', 'pcards'), LIMIT = 8, cut = !S.all[kind] && rows.length > LIMIT + 2;
+    (cut ? rows.slice(0, LIMIT) : rows).forEach((p) => {
+      const li = el('li', 'pcard'), hd = el('div', 'hd'), crd = el('span', 'crd');
+      for (let i = 0; i < p.yellow; i++) crd.append(el('i', 'y')); for (let i = 0; i < p.red; i++) crd.append(el('i', 'r'));
+      if (p.yellow || p.red) crd.setAttribute('aria-label', `${p.yellow} Gelb, ${p.red} Rot`);
+      hd.append(el('span', 'nr', p.nr), el('span', 'nm', p.name), crd, el('span', 'gp', `${p.games} ${p.games === 1 ? 'Spiel' : 'Spiele'}`));
+      const st = el('div', 'st');
+      [['Tore', p.goals, p.goals === maxG && maxG > 0], ['∅ Tore', n1(p.goals / p.games)], [p.sevenMissed ? `7m · ${p.sevenMissed} vorbei` : '7m', p.sevenAttempts ? `${p.sevenGoals}/${p.sevenAttempts}` : '–'], ['2 Min.', p.suspensions || '–', p.suspensions >= 3]]
+        .forEach(([k, v, hot]) => { const c = el('div', hot ? 'hot' : null); c.append(el('b', null, String(v)), el('span', null, k)); st.append(c); });
+      li.append(hd, st);
+      if (p.alsoPlays.length) li.append(el('div', 'also', 'Auch bei: ' + p.alsoPlays.map((a) => `${a.team} (${a.games} Sp., ${a.goals} Tore)`).join(' · ')));
+      cards.append(li);
     });
-    if (!games.length) return failBox(el, 'Noch keine Spiele gespielt.');
-    const W = el.clientWidth || 360, bh = 26, H = games.length * bh + 24;
-    const svg = svgIn(el, W, H, 'Balkendiagramm: Tordifferenz je Spiel des gewählten Teams');
-    const labels = games.map((g) => `${M3.dateShort(g.date)} ${M3.short(g.opp)} (${g.home ? 'H' : 'A'})`);
-    const probe = svg.append('g').selectAll('text').data(labels).join('text').text((t) => t);
-    const lw = Math.min(W * 0.5, d3.max(probe.nodes(), (n) => n.getComputedTextLength()) + 10); probe.remove();
-    const m = { l: lw, r: 48 };
-    const max = Math.max(5, d3.max(games, (g) => Math.abs(g.diff)));
-    const x = d3.scaleLinear().domain([-max, max]).range([m.l, W - m.r]);
-    const yb = (i) => 8 + i * bh;
-    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H - 14).style('stroke', 'var(--cds-chart-axis)');
-    const row = svg.append('g').selectAll('g').data(games).join('g').attr('transform', (g, i) => `translate(0,${yb(i)})`);
-    row.append('text').attr('x', 0).attr('y', bh / 2).attr('dy', '.1em').text((g, i) => labels[i]);
-    const growR = M3.anim('results');
-    row.append('rect').attr('class', growR ? 'anim-grow' : null).style('transform-origin', (g) => g.diff >= 0 ? 'left center' : 'right center').style('animation-delay', (g, i) => i * 60 + 'ms').attr('x', (g) => Math.min(x(0), x(g.diff))).attr('width', (g) => Math.max(2, Math.abs(x(g.diff) - x(0)))).attr('y', 4).attr('height', bh - 10).attr('rx', 2)
-      .style('fill', (g) => g.diff > 0 ? 'var(--color-ok)' : g.diff < 0 ? 'var(--color-bad)' : 'var(--color-warn)');
-    row.append('text').attr('class', 'lbl-strong').attr('x', W).attr('text-anchor', 'end').attr('y', bh / 2).attr('dy', '.1em').text((g) => `${g.own}:${g.oppG}`);
-    styleAxis(svg.append('g').attr('transform', `translate(0,${H - 14})`).call(d3.axisBottom(x).ticks(5).tickSize(3).tickFormat((v) => (v > 0 ? '+' : '') + v)).call((g) => g.select('.domain').remove()));
-  });
-
-  // Torschützen
-  dash.draw('chartScorers', (el) => {
-    const r = dash.data('torschuetzen');
-    if (r.status === 'loading') return;
-    if (r.status !== 'ok' || !r.data.length) return failBox(el, 'Die Torschützen konnten nicht geladen werden.');
-    const top = r.data.slice(0, 12);
-    const W = el.clientWidth || 360, bh = 24, H = top.length * bh + 6;
-    const svg = svgIn(el, W, H, 'Balkendiagramm: die zwölf besten Torschützen der Liga');
-    const labels = top.map((p) => `${p.name} · ${M3.short(p.team)}`);
-    const probe = svg.append('g').selectAll('text').data(labels).join('text').attr('class', (t, i) => top[i].team === M3.team ? 'lbl-strong' : null).text((t) => t);
-    const lw = Math.min(W * 0.6, d3.max(probe.nodes(), (n) => n.getComputedTextLength()) + 10); probe.remove();
-    const x = d3.scaleLinear().domain([0, d3.max(top, (p) => p.goals)]).range([lw, W - 30]);
-    const tip = M3.tip(el);
-    const g = svg.append('g').selectAll('g').data(top).join('g').attr('transform', (p, i) => `translate(0,${i * bh})`);
-    g.append('text').attr('class', (p) => p.team === M3.team ? 'lbl-strong' : null).attr('y', bh / 2).attr('dy', '.1em').text((p, i) => labels[i]);
-    const growS = M3.anim('scorers');
-    g.append('rect').attr('class', growS ? 'anim-grow' : null).style('transform-origin', 'left center').style('animation-delay', (p, i) => i * 45 + 'ms').attr('x', lw).attr('y', 4).attr('height', bh - 9).attr('rx', 2).attr('width', (p) => x(p.goals) - lw)
-      .style('fill', (p) => p.team === M3.team ? C0() : 'var(--cds-chart-muted)');
-    g.append('text').attr('class', 'lbl-strong').attr('x', (p) => x(p.goals) + 5).attr('y', bh / 2).attr('dy', '.1em').text((p) => p.goals);
-    g.append('rect').attr('width', W).attr('height', bh).attr('fill', 'transparent')
-      .on('mousemove touchstart', (ev, p) => tip.show(ev, [p.name + ' · ' + p.team, `${p.goals} Tore in ${p.games} Spielen (∅ ${M3.num1(p.perGame)})`]))
-      .on('mouseleave touchend', () => tip.hide());
-  });
-</script>
-
-<script>
-  // Bereichsnavigation: aktiven Abschnitt hervorheben
-  (function () {
-    const links = [...document.querySelectorAll('.nav-in a')];
-    if (!links.length || !('IntersectionObserver' in window)) return;
-    const io = new IntersectionObserver((es) => {
-      es.forEach((e) => { if (!e.isIntersecting) return;
-        links.forEach((a) => { const on = a.getAttribute('href') === '#' + e.target.id; a.classList.toggle('is-on', on); if (on) a.parentElement.scrollTo({ left: a.offsetLeft - 16, behavior: 'smooth' }); });
-      });
-    }, { root: null, rootMargin: '-45% 0px -50% 0px' });
-    links.forEach((a) => { const t = document.querySelector(a.getAttribute('href')); if (t) io.observe(t); });
-  })();
-</script>
-
-<script>
-  // Nächste automatische Aktualisierung aus dem Zeitplan berechnen (Sa/So 12–22 Uhr UTC alle 2 Std. um :17, Mo 10:17 UTC)
-  (function () {
-    const el = document.getElementById('upd-next'); if (!el) return;
-    const now = new Date(); let next = null;
-    for (let d = 0; d < 8 && !next; d++) {
-      const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + d));
-      const wd = day.getUTCDay(), hours = (wd === 6 || wd === 0) ? [12, 14, 16, 18, 20, 22] : wd === 1 ? [10] : [];
-      for (const h of hours) { const t = new Date(day.getTime() + h * 36e5 + 17 * 6e4); if (t > now) { next = t; break; } }
+    if (rows.length > LIMIT + 2) {
+      const more = el('button', 'more', cut ? `Alle ${rows.length} Spieler anzeigen` : 'Weniger anzeigen'); more.type = 'button';
+      more.onclick = () => { S.all[kind] = !S.all[kind]; rerender(); };
+      cards.append(more);
     }
-    if (!next) return;
-    const fmt = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
-    el.textContent = 'ca. ' + fmt.format(next).replace(',', '') + ' Uhr (kann sich bei GitHub etwas verzögern)';
+    // Computer
+    const tw = el('div', 'tw'), t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
+    COLS.forEach(([k, lab, cls]) => {
+      const c = el('th', cls), b = el('button', null, lab + (k === so.key ? (so.dir < 0 ? ' ▼' : ' ▲') : '')); b.type = 'button';
+      c.setAttribute('aria-sort', k === so.key ? (so.dir < 0 ? 'descending' : 'ascending') : 'none');
+      b.onclick = () => { S.sort[kind] = { key: k, dir: k === so.key ? -so.dir : (k === 'name' || k === 'nr' ? 1 : -1) }; rerender(); };
+      c.append(b); hr.append(c);
+    });
+    th.append(hr);
+    rows.forEach((p) => {
+      const tr = el('tr'), also = el('td', 'l also');
+      if (!p.alsoPlays.length) also.textContent = '–'; else p.alsoPlays.forEach((a) => also.append(el('div', null, `${a.team}: ${a.games} Sp., ${a.goals} Tore`)));
+      tr.append(el('td', 'l', p.nr), el('td', 'l nm', p.name), el('td', null, p.games), el('td', null, p.goals), el('td', null, n1(p.goals / p.games)),
+        el('td', null, p.sevenAttempts ? `${p.sevenGoals}/${p.sevenAttempts}` : '–'), el('td', 'x', p.sevenMissed || '–'), el('td', null, p.suspensions || '–'),
+        el('td', null, p.yellow || '–'), el('td', null, p.red || '–'), also);
+      tb.append(tr);
+    });
+    t.append(th, tb); tw.append(t);
+    return [bar, cards, tw];
+  }
+
+  // ================= Liga =================
+  function renderLiga() {
+    const d = S.d, x = S.x;
+    // Tabelle
+    const t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
+    [['Pl.', ''], ['Mannschaft', 'l'], ['Sp.', 'x'], ['S', 'x'], ['U', 'x'], ['N', 'x'], ['Tore', 'x'], ['+/−', ''], ['Pkt.', ''], ['Form', 'l']].forEach(([l, c]) => hr.append(el('th', c, l)));
+    th.append(hr);
+    const opps = x.nextOpps(S.team);
+    d.tabelle.forEach((r) => {
+      const ro = role(r.team), tr = el('tr', ro ? 'r-' + ro : null), tm = el('td', 'l tm');
+      tm.append(el('span', 'fn', r.team), el('span', 'sn', brk(short(r.team))));
+      if (ro === 'opp') { const o = opps.find((q) => q.opp === r.team), c = el('span', 'mini opp'); c.append(el('span', 'w', 'Gegner '), dShort(o.g.date)); tm.append(c); }
+      const fc = el('td', 'l'); fc.append(formDots(x.results[r.team].slice(-5)));
+      tr.append(el('td', null, r.rank), tm, el('td', 'x', r.games), el('td', 'x', r.w), el('td', 'x', r.d), el('td', 'x', r.l), el('td', 'x', `${r.gf}:${r.ga}`), el('td', null, (r.diff > 0 ? '+' : '') + r.diff), el('td', null, `${r.pts}:${r.ptsMinus}`), fc);
+      tb.append(tr);
+    });
+    t.append(th, tb); $('table').replaceChildren(t);
+    // 7-Meter
+    const sv = d.spieler.filter((p) => p.sevenAttempts > 0).sort((a, b) => b.sevenGoals - a.sevenGoals || a.sevenAttempts - b.sevenAttempts).slice(0, 10);
+    $('sevens').replaceChildren(table(['Spieler', 'Team', 'Tore', 'Vers.', 'Quote'], ['l wr', 'l tm', '', 'x', ''], sv.map((p) => ({ cls: role(p.team), cells: [p.name, brk(short(p.team)), p.sevenGoals, p.sevenAttempts, pc(p.sevenGoals / p.sevenAttempts)] }))));
+    // Zeitstrafen und Karten
+    const fair = Object.values(x.stats).sort((a, b) => a.suspAvg - b.suspAvg);
+    $('fair').replaceChildren(table(['Team', '2 Min./Sp.', 'Gelb', 'Rot'], ['l', '', '', ''], fair.map((s) => ({ cls: role(s.team), cells: [short(s.team), n2(s.suspAvg), s.yellow, s.red] }))));
+    drawLiga();
+  }
+  function table(heads, cls, rows) {
+    const t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
+    heads.forEach((h, i) => hr.append(el('th', cls[i], h))); th.append(hr);
+    rows.forEach((r) => { const tr = el('tr', r.cls ? 'r-' + r.cls : null); r.cells.forEach((c, i) => tr.append(el('td', cls[i], c))); tb.append(tr); });
+    t.append(th, tb); return t;
+  }
+  function drawLiga() { drawScatter(); drawScorers(); }
+
+  // ================= Diagramme =================
+  const colorOf = (t) => { const r = role(t); return r === 'team' ? 'var(--team)' : r === 'opp' ? 'var(--opp)' : 'var(--c-muted)'; };
+  function svgIn(box, w, h, label) {
+    box.querySelectorAll('svg').forEach((s) => s.remove());
+    return d3.select(box).insert('svg', ':first-child').attr('viewBox', `0 0 ${w} ${h}`).attr('role', 'img').attr('aria-label', label);
+  }
+  function tipFor(box) {
+    let t = box.querySelector('.tip'); if (!t) { t = el('div', 'tip'); t.hidden = true; box.append(t); }
+    return { show(ev, lines) { t.replaceChildren(...lines.map((l, i) => { const dv = el('div'); if (i) dv.append(el('span', null, l)); else dv.textContent = l; return dv; })); t.hidden = false;
+        const r = box.getBoundingClientRect(), p = ev.touches ? ev.touches[0] : ev, w = t.offsetWidth;
+        t.style.left = Math.max(0, Math.min(r.width - w, p.clientX - r.left + 12)) + 'px'; t.style.top = Math.max(0, p.clientY - r.top - t.offsetHeight - 10) + 'px'; },
+      hide() { t.hidden = true; } };
+  }
+  const axisText = (g) => g.selectAll('text').attr('font-size', null).attr('font-family', null);
+  const labelWidth = (svg, labels, max) => { const pr = svg.append('g').selectAll('text').data(labels).join('text').text((v) => v); const w = d3.max(pr.nodes(), (nd) => nd.getComputedTextLength()) || 0; svg.select('g:last-child').remove(); return Math.min(max, w + 10); };
+
+  function drawResults() {
+    const box = $('cResults'), list = S.x.results[S.team];
+    if (!list.length) { box.replaceChildren(el('p', 'note', 'Noch keine Spiele.')); return; }
+    const W = box.clientWidth || 360, bh = 26, H = list.length * bh + 24, svg = svgIn(box, W, H, 'Tordifferenz je Spiel');
+    const labels = list.map((r) => `${dShort(r.g.date)} ${short(r.vs)} (${r.home ? 'H' : 'A'})`), lw = labelWidth(svg, labels, W * .5);
+    const mx = Math.max(5, d3.max(list, (r) => Math.abs(r.own - r.opp))), x = d3.scaleLinear().domain([-mx, mx]).range([lw, W - 48]);
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H - 14).style('stroke', 'var(--c-axis)');
+    const anim = once('res' + S.team);
+    const row = svg.append('g').selectAll('g').data(list).join('g').attr('transform', (r, i) => `translate(0,${8 + i * bh})`);
+    row.append('text').attr('y', bh / 2).attr('dy', '.1em').text((r, i) => labels[i]);
+    row.append('rect').attr('class', anim ? 'a-grow' : null).style('transform-origin', (r) => r.own >= r.opp ? 'left center' : 'right center').style('animation-delay', (r, i) => i * 60 + 'ms')
+      .attr('x', (r) => Math.min(x(0), x(r.own - r.opp))).attr('width', (r) => Math.max(2, Math.abs(x(r.own - r.opp) - x(0)))).attr('y', 4).attr('height', bh - 10).attr('rx', 3)
+      .style('fill', (r) => r.r === 'S' ? 'var(--ok)' : r.r === 'N' ? 'var(--bad)' : 'var(--warn)');
+    row.append('text').attr('class', 'strong').attr('x', W).attr('text-anchor', 'end').attr('y', bh / 2).attr('dy', '.1em').text((r) => `${r.own}:${r.opp}`);
+    axisText(svg.append('g').attr('transform', `translate(0,${H - 14})`).call(d3.axisBottom(x).ticks(5).tickSize(3).tickFormat((v) => (v > 0 ? '+' : '') + v)).call((g) => g.select('.domain').remove()));
+  }
+
+  function drawRank() {
+    const box = $('cRank'), h = S.x.history; if (!h.length) return;
+    const W = box.clientWidth || 360, H = 260, m = { t: 12, r: 18, b: 28, l: 28 }, svg = svgIn(box, W, H, 'Tabellenplatz je Spielwochenende');
+    const data = h.map((r) => ({ ...r, dt: parseD(r.date) })), n = S.x.teams.length;
+    const x = d3.scaleUtc().domain(d3.extent(data, (r) => r.dt)).range([m.l, W - m.r]), y = d3.scaleLinear().domain([1, n]).range([m.t, H - m.b]);
+    svg.append('g').attr('class', 'grid').selectAll('line').data(d3.range(1, n + 1)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y);
+    axisText(svg.append('g').attr('transform', `translate(${m.l - 6},0)`).call(d3.axisLeft(y).tickValues(d3.range(1, n + 1)).tickSize(0)).call((g) => g.select('.domain').remove()));
+    axisText(svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 90))).tickFormat(d3.utcFormat('%d.%m.'))));
+    const by = d3.group(data, (r) => r.team), line = d3.line().x((r) => x(r.dt)).y((r) => y(r.rank));
+    const no = S.x.nextOpps(S.team)[S.oppIdx], oppT = no && no.opp;
+    svg.append('g').selectAll('path').data([...by].filter(([t]) => t !== S.team && t !== oppT)).join('path').attr('d', ([, v]) => line(v)).attr('fill', 'none').style('stroke', 'var(--c-muted)').attr('stroke-width', 1.2);
+    if (oppT) svg.append('path').attr('d', line(by.get(oppT))).attr('fill', 'none').style('stroke', 'var(--opp)').attr('stroke-width', 2.2).attr('stroke-dasharray', '6 4');
+    const mine = by.get(S.team);
+    svg.append('path').attr('d', line(mine)).attr('fill', 'none').style('stroke', 'var(--team)').attr('stroke-width', 3.5).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round').attr('pathLength', 1).attr('class', once('rank' + S.team) ? 'a-line' : null);
+    svg.append('g').selectAll('circle').data(mine).join('circle').attr('cx', (r) => x(r.dt)).attr('cy', (r) => y(r.rank)).attr('r', 4).style('fill', 'var(--team)').style('stroke', 'var(--panel)').attr('stroke-width', 1.5);
+    const tip = tipFor(box), dts = [...new Set(data.map((r) => +r.dt))];
+    const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--c-ref)').attr('visibility', 'hidden');
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      .on('mousemove touchstart touchmove', (ev) => {
+        const [px] = d3.pointer(ev.touches ? ev.touches[0] : ev, svg.node()), t = dts.reduce((a, b) => Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a);
+        const at = data.filter((r) => +r.dt === t), me = at.find((r) => r.team === S.team), op = oppT && at.find((r) => r.team === oppT);
+        guide.attr('x1', x(t)).attr('x2', x(t)).attr('visibility', 'visible');
+        tip.show(ev, [`nach dem ${d3.utcFormat('%d.%m.%Y')(new Date(t))}`, `${short(S.team)}: Platz ${me.rank}, ${me.pts} Pkt.`, op ? `${short(oppT)}: Platz ${op.rank}, ${op.pts} Pkt.` : '']);
+      }).on('mouseleave touchend', () => { tip.hide(); guide.attr('visibility', 'hidden'); });
+  }
+
+  function drawScatter() {
+    const box = $('cScatter'), d = Object.values(S.x.stats);
+    const W = box.clientWidth || 360, H = 300, m = { t: 26, r: 18, b: 40, l: 40 }, svg = svgIn(box, W, H, 'Tore gegen Gegentore pro Spiel je Team');
+    const x = d3.scaleLinear().domain(d3.extent(d, (s) => s.gfAvg)).nice().range([m.l, W - m.r]), y = d3.scaleLinear().domain(d3.extent(d, (s) => s.gaAvg)).nice().range([m.t, H - m.b]);
+    axisText(svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 80))).tickFormat((v) => String(v).replace('.', ','))));
+    axisText(svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => String(v).replace('.', ','))));
+    svg.append('text').attr('x', W - m.r).attr('y', H - 6).attr('text-anchor', 'end').text('eigene Tore pro Spiel →');
+    svg.append('text').attr('x', 0).attr('y', 12).text('Gegentore pro Spiel (oben = weniger)');
+    const mx = d3.mean(d, (s) => s.gfAvg), my = d3.mean(d, (s) => s.gaAvg);
+    svg.append('line').attr('x1', x(mx)).attr('x2', x(mx)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--c-ref)').attr('stroke-dasharray', '4 4');
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(my)).attr('y2', y(my)).style('stroke', 'var(--c-ref)').attr('stroke-dasharray', '4 4');
+    const tip = tipFor(box), anim = once('scatter'), order = (s) => role(s.team) === 'team' ? 2 : role(s.team) === 'opp' ? 1 : 0;
+    const g = svg.append('g').selectAll('g').data([...d].sort((a, b) => order(a) - order(b))).join('g').attr('transform', (s) => `translate(${x(s.gfAvg)},${y(s.gaAvg)})`);
+    g.append('circle').attr('class', anim ? 'a-pop' : null).style('animation-delay', (s, i) => i * 40 + 'ms').attr('r', (s) => role(s.team) ? 8 : 5.5).style('fill', (s) => colorOf(s.team)).style('stroke', 'var(--panel)').attr('stroke-width', 1.5);
+    g.append('text').attr('class', (s) => role(s.team) ? 'strong' : null).attr('y', -11)
+      .attr('text-anchor', (s) => x(s.gfAvg) > W - 90 ? 'end' : x(s.gfAvg) < m.l + 60 ? 'start' : 'middle').text((s) => short(s.team));
+    g.append('circle').attr('r', 14).attr('fill', 'transparent').on('mousemove touchstart', (ev, s) => tip.show(ev, [s.team, `${n1(s.gfAvg)} Tore, ${n1(s.gaAvg)} Gegentore pro Spiel`])).on('mouseleave touchend', () => tip.hide());
+  }
+
+  function drawScorers() {
+    const box = $('cScorers'), top = S.d.spieler.slice(0, 12);
+    const W = box.clientWidth || 360, bh = 24, H = top.length * bh + 6, svg = svgIn(box, W, H, 'Die zwölf besten Torschützen');
+    const labels = top.map((p) => `${p.name} · ${short(p.team)}`), lw = labelWidth(svg, labels, W * .6);
+    const x = d3.scaleLinear().domain([0, d3.max(top, (p) => p.goals)]).range([lw, W - 30]), tip = tipFor(box), anim = once('scorers');
+    const g = svg.append('g').selectAll('g').data(top).join('g').attr('transform', (p, i) => `translate(0,${i * bh})`);
+    g.append('text').attr('class', (p) => role(p.team) ? 'strong' : null).attr('y', bh / 2).attr('dy', '.1em').text((p, i) => labels[i]);
+    g.append('rect').attr('class', anim ? 'a-grow' : null).style('transform-origin', 'left center').style('animation-delay', (p, i) => i * 45 + 'ms')
+      .attr('x', lw).attr('y', 4).attr('height', bh - 9).attr('rx', 3).attr('width', (p) => x(p.goals) - lw).style('fill', (p) => colorOf(p.team));
+    g.append('text').attr('class', 'strong').attr('x', (p) => x(p.goals) + 5).attr('y', bh / 2).attr('dy', '.1em').text((p) => p.goals);
+    g.append('rect').attr('width', W).attr('height', bh).attr('fill', 'transparent')
+      .on('mousemove touchstart', (ev, p) => tip.show(ev, [`#${p.nr} ${p.name} · ${p.team}`, `${p.goals} Tore in ${p.games} Spielen (∅ ${n1(p.goals / p.games)})`])).on('mouseleave touchend', () => tip.hide());
+  }
+
+  // ================= Laden, Aktualisieren, Navigation =================
+  function renderAll() { renderHero(); renderTeam(); renderOpp(); renderLiga(); }
+  function setStand(txt) {
+    $('stand').textContent = txt;
+    const m = /(\d\d)\.(\d\d)\.(\d{4}), (\d\d):(\d\d)/.exec(txt); if (!m) return;
+    const min = Math.round((Date.now() - new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5])) / 6e4);
+    $('age').textContent = min < 60 ? `(vor ${Math.max(min, 1)} Min.)` : min < 1440 ? `(vor ${Math.round(min / 60)} Std.)` : `(vor ${Math.round(min / 1440)} ${Math.round(min / 1440) === 1 ? 'Tag' : 'Tagen'})`;
+  }
+  async function load() {
+    const q = '?t=' + Date.now(), get = (f) => fetch('data/' + f + '.json' + q, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
+    const [tabelle, spiele, spieler, stand] = await Promise.all([get('tabelle'), get('spiele'), get('spieler'), get('stand')]);
+    S.d = { tabelle, spiele, spieler }; S.x = derive(S.d);
+    if (!S.x.teams.includes(S.team)) S.team = S.x.teams[0];
+    setStand(stand.updated); renderAll();
+  }
+  $('refresh').onclick = async () => {
+    const b = $('refresh'), lab = b.textContent; b.disabled = true; b.textContent = 'Wird geladen …';
+    try { await load(); b.textContent = 'Aktualisiert ✓'; } catch (e) { b.textContent = 'Laden fehlgeschlagen'; }
+    setTimeout(() => { b.textContent = lab; b.disabled = false; }, 1800);
+  };
+  load().catch(() => { $('lead').textContent = 'Die Daten konnten nicht geladen werden. Bitte später erneut versuchen.'; });
+
+  // nächster geplanter Lauf (Zeitplan in .github/workflows/update.yml, UTC)
+  (() => {
+    const now = new Date(); let next = null;
+    for (let dd = 0; dd < 8 && !next; dd++) {
+      const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + dd)), wd = day.getUTCDay();
+      for (const h of (wd === 6 || wd === 0) ? [12, 14, 16, 18, 20, 22] : wd === 1 ? [10] : []) { const t = new Date(day.getTime() + h * 36e5 + 17 * 6e4); if (t > now) { next = t; break; } }
+    }
+    if (next) $('nextRun').textContent = 'ca. ' + new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(next).replace(',', '') + ' Uhr (GitHub startet teils mit Verspätung)';
   })();
+
+  let rw = window.innerWidth, rt;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (window.innerWidth !== rw && S.d) { rw = window.innerWidth; drawResults(); drawRank(); drawLiga(); } }, 150); });
+
+  const links = [...document.querySelectorAll('.nav-in a')];
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-40% 0px -55% 0px' });
+    links.forEach((a) => io.observe(document.querySelector(a.getAttribute('href'))));
+  }
+})();
 </script>
-</div>
-<footer class="site-foot">
-  <span>Datenstand: <span id="stand">—</span> · Quelle: <a href="https://hvnb-handball.liga.nu/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/groupPage?championship=HVNB+26%2F27&amp;group=489124" rel="noopener">nuLiga HVNB, Regionalliga MJB</a></span>
-  <span>Privates Statistik-Projekt, kein offizielles Angebot des HVNB. Die Daten werden jeden Sonntagabend automatisch aktualisiert.</span>
-</footer>
 </body>
 </html>

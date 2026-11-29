@@ -1,13 +1,6 @@
-"""Gegner-Scouting fuer den TV Georgsmarienhuette.
-
-Ermittelt die naechsten Gegner des Heimteams, liest alle Spielberichte (PDF) dieser
-Gegner aus nuLiga und zaehlt je Spieler: Einsaetze, Tore, 7m-Tore, 7m verworfen,
-Zeitstrafen, Gelbe und Rote Karten. Zusaetzlich wird geprueft, in welchen anderen
-Mannschaften des Vereins (Herren, A-, B-, C-Jugend) der Spieler in dieser Saison
-ebenfalls auf dem Spielberichtsbogen stand.
-
-Ergebnis: site/data/scouting.json. Spielernamen werden gekuerzt ("T. Schade").
-Bereits ausgewertete Spielberichte werden in cache/ zwischengespeichert.
+"""Hilfsfunktionen fuer nuLiga (HVNB): Seiten abrufen, Spielberichte (PDF) auslesen,
+Vereinsspiele finden. Ausgewertete Spielberichte werden in cache/ zwischengespeichert,
+damit jeder Bericht nur einmal geladen wird.
 """
 import re, io, os, json, time, html, datetime, urllib.request, http.cookiejar
 import pdfplumber
@@ -153,54 +146,30 @@ def club_id_of(team_portrait_url):
     m = re.search(r"clubInfoDisplay\?club=(\d+)", s)
     return m.group(1) if m else None
 
-# ---------------------------------------------------------------- Hauptfunktion
-def scout(home_team, games, group_html, league_abbr="RL MJB", n_opp=2):
-    today = datetime.date.today()
-    upcoming = sorted([g for g in games if not g["played"] and g["date"] and home_team in (g["home"], g["away"])
-                       and g["date"] >= today.isoformat()], key=lambda g: (g["date"], g["time"]))
-    portraits = {clean(t): html.unescape(h) for h, t in
-                 re.findall(r'<a [^>]*href="([^"]*teamPortrait[^"]*)"[^>]*>(.*?)</a>', group_html, re.S)}
-    result, seen = [], set()
-    for g in upcoming:
-        opp = g["away"] if g["home"] == home_team else g["home"]
-        if opp in seen: continue
-        seen.add(opp)
-        if len(result) >= n_opp: break
-        club = club_id_of("https://hvnb-handball.liga.nu" + portraits[opp]) if opp in portraits else None
-        if not club: continue
-        cg = club_games(club, today.strftime("%d.%m.%Y"))
-        base = base_name(opp)
-        players, other, n_main = {}, {}, 0
-        for game in cg:
-            if not relevant_league(game["league"]): continue
-            rep = report(game["meeting"])
-            if not rep: continue
-            for side in ("Heim", "Gast"):
-                sec = rep.get(side)
-                if not sec: continue
-                team_name = sec["team"]
-                is_main = team_name == opp and game["league"] == league_abbr
-                if not is_main and base_name(team_name) != base: continue
-                if is_main:
-                    n_main += 1
-                    for p in sec["players"]:
-                        q = players.setdefault(p["name"], {"name": short(p["name"]), "nrs": {}, "games": 0, "goals": 0,
-                                                           "sevenGoals": 0, "sevenAttempts": 0, "suspensions": 0, "yellow": 0, "red": 0})
-                        q["games"] += 1; q["nrs"][p["nr"]] = q["nrs"].get(p["nr"], 0) + 1
-                        for k in ("goals", "sevenGoals", "sevenAttempts", "suspensions", "yellow", "red"): q[k] += p[k]
-                else:
-                    label = f"{league_label(game['league'])} ({team_name})"
-                    for p in sec["players"]:
-                        o = other.setdefault(p["name"], {}).setdefault(label, {"team": label, "games": 0, "goals": 0})
-                        o["games"] += 1; o["goals"] += p["goals"]
-        rows = []
-        for full, q in players.items():
-            q["nr"] = max(q.pop("nrs").items(), key=lambda kv: kv[1])[0]
-            q["sevenMissed"] = q["sevenAttempts"] - q["sevenGoals"]
-            q["perGame"] = round(q["goals"] / q["games"], 1) if q["games"] else 0
-            q["alsoPlays"] = sorted(other.get(full, {}).values(), key=lambda o: -o["games"])
-            rows.append(q)
-        rows.sort(key=lambda q: (-q["goals"], -q["games"], q["name"]))
-        result.append({"team": opp, "date": g["date"], "time": g["time"], "homeGame": g["home"] == home_team,
-                       "gamesAnalysed": n_main, "playersUsed": len(rows), "players": rows})
-    return result
+# ---------------------------------------------------------------- Vereinszuordnung
+def norm_team(name):
+    """Vereinskern eines Mannschaftsnamens: 'mJSG Buxtehude/ Beckdorf II' -> 'jsgbuxtehude/beckdorf'."""
+    n = re.sub(r"\s+(II|III|IV|V|VI)$", "", name.strip())
+    n = re.sub(r"^[mwg](?=JSG|SG|HSG)", "", n)
+    return re.sub(r"\s+", "", n).lower()
+
+def club_side(games):
+    """Je Vereinsspiel die Seite (home/away), die zum Verein gehoert: der Vereinskern, der am haeufigsten vorkommt."""
+    from collections import Counter
+    cnt = Counter()
+    for g in games:
+        cnt[norm_team(g["home"])] += 1; cnt[norm_team(g["away"])] += 1
+    return {g["meeting"]: ("home" if cnt[norm_team(g["home"])] >= cnt[norm_team(g["away"])] else "away") for g in games}
+
+def club_ids(group_html, teams):
+    """Vereins-ID je Mannschaft (zwischengespeichert in cache/clubs.json)."""
+    os.makedirs(CACHE, exist_ok=True)
+    path = os.path.join(CACHE, "clubs.json")
+    known = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+    links = {clean(t): html.unescape(h) for h, t in re.findall(r'<a [^>]*href="([^"]*teamPortrait[^"]*)"[^>]*>(.*?)</a>', group_html, re.S)}
+    for t in teams:
+        if t not in known and t in links:
+            cid = club_id_of("https://hvnb-handball.liga.nu" + links[t])
+            if cid: known[t] = cid
+    json.dump(known, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+    return known
