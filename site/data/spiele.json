@@ -37,7 +37,7 @@
 {"no": 37, "date": "2026-11-28", "time": "15:00", "home": "HC Bremen II", "away": "TV Georgsmarienhütte", "homeGoals": 27, "awayGoals": 32, "played": true, "report": "8341864"},
 {"no": 38, "date": "2026-11-28", "time": "17:00", "home": "JSG Fredenbeck/Stade/Harsefeld", "away": "Northeimer HC", "homeGoals": 17, "awayGoals": 22, "played": true, "report": "8341785"},
 {"no": 39, "date": "2026-11-29", "time": "13:00", "home": "mJSG Buxtehude/ Beckdorf", "away": "TvdH Oldenburg", "homeGoals": 23, "awayGoals": 28, "played": true, "report": "8341792"},
-{"no": 40, "date": "2026-12-05", "time": "14:45", "home": "VfL Hameln", "away": "JSG Fredenbeck/Stade/Harsefeld", "homeGoals": null, "awayGoals": null, "played": false, "report": null},
+{"no": 40, "date": "2026-12-05", "time": "14:45", "home": "VfL Hameln", "away": "JSG Fredenbeck/Stade/Harsefeld", "homeGoals": 32, "awayGoals": 33, "played": true, "report": "8341818"},
 {"no": 42, "date": "2026-12-06", "time": "15:15", "home": "TSV Anderten", "away": "MTV Braunschweig II", "homeGoals": null, "awayGoals": null, "played": false, "report": null},
 {"no": 43, "date": "2026-12-06", "time": "17:00", "home": "Northeimer HC", "away": "HC Bremen II", "homeGoals": null, "awayGoals": null, "played": false, "report": null},
 {"no": 44, "date": "2026-12-13", "time": "12:00", "home": "JSG Fredenbeck/Stade/Harsefeld", "away": "HC Bremen II", "homeGoals": null, "awayGoals": null, "played": false, "report": null},
