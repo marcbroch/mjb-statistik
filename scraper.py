@@ -75,9 +75,20 @@ for g in games:
             for k in ("goals", "sevenGoals", "sevenAttempts", "suspensions", "yellow", "red"): q[k] += p[k]
 
 # ---------- Weitere Mannschaften der Vereine (Herren, A-, B-, C-Jugend)
+# Teuerster Teil (eine Seite je Verein): nur bei neuen Ligaergebnissen oder spaetestens alle 6 Stunden.
+NOW = datetime.datetime.now(ZoneInfo("Europe/Berlin"))
+META = os.path.join(nuliga.CACHE, "meta.json")
+ALSO = os.path.join(nuliga.CACHE, "also.json")
+meta = json.load(open(META, encoding="utf-8")) if os.path.exists(META) else {}
+fingerprint = "|".join(f"{g['report']}:{g['homeGoals']}:{g['awayGoals']}" for g in games if g["played"])
+last_scan = datetime.datetime.fromisoformat(meta["clubScan"]) if meta.get("clubScan") else None
+scan = (not os.path.exists(ALSO) or meta.get("fingerprint") != fingerprint
+        or last_scan is None or (NOW - last_scan).total_seconds() > 6 * 3600)
 also = {}      # (Mannschaft, voller Name) -> {Label: {games, goals}}
+if not scan:
+    also = {tuple(k.split("\t", 1)): v for k, v in json.load(open(ALSO, encoding="utf-8")).items()}
 today = datetime.date.today().strftime("%d.%m.%Y")
-for team, cid in nuliga.club_ids(group_html, teams).items():
+for team, cid in (nuliga.club_ids(group_html, teams).items() if scan else []):
     all_cg = nuliga.club_games(cid, today)
     side_of = nuliga.club_side(all_cg)
     cg = [g for g in all_cg if g["meeting"] not in league_meetings and nuliga.relevant_league(g["league"])]
@@ -92,6 +103,11 @@ for team, cid in nuliga.club_ids(group_html, teams).items():
             o = also.setdefault((team, p["name"]), {}).setdefault(label, {"team": label, "games": 0, "goals": 0})
             o["games"] += 1; o["goals"] += p["goals"]
 
+if scan:
+    os.makedirs(nuliga.CACHE, exist_ok=True)
+    json.dump({"\t".join(k): v for k, v in also.items()}, open(ALSO, "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump({"clubScan": NOW.isoformat(), "fingerprint": fingerprint}, open(META, "w", encoding="utf-8"))
+
 spieler = []
 for key, q in players.items():
     q["nr"] = max(q.pop("nrs").items(), key=lambda kv: kv[1])[0]
@@ -100,15 +116,24 @@ for key, q in players.items():
     spieler.append(q)
 spieler.sort(key=lambda q: (-q["goals"], q["team"], q["name"]))
 
-# ---------- Schreiben
+# ---------- Schreiben (Stand: "checked" = letzte Pruefung, "updated" = letzte Datenaenderung)
 os.makedirs(OUT, exist_ok=True)
 for old in ("torschuetzen", "siebenmeter", "teamstatistik", "scouting"):
     p = os.path.join(OUT, old + ".json")
     if os.path.exists(p): os.remove(p)
+changed = False
 for name, data in [("tabelle", table), ("spiele", games), ("spieler", spieler)]:
-    with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
-        f.write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in data) + "\n]\n")
-now = datetime.datetime.now(ZoneInfo("Europe/Berlin"))
-json.dump({"updated": now.strftime("%d.%m.%Y, %H:%M Uhr")}, open(os.path.join(OUT, "stand.json"), "w", encoding="utf-8"))
-print(now.strftime("%d.%m.%Y %H:%M"), "-", len(table), "Teams,", sum(g["played"] for g in games), "/", len(games),
-      "Spiele gespielt,", len(spieler), "Spieler,", sum(1 for s in spieler if s["alsoPlays"]), "mit weiteren Mannschaften")
+    path = os.path.join(OUT, name + ".json")
+    text = "[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in data) + "\n]\n"
+    old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+    if old != text:
+        changed = True
+        open(path, "w", encoding="utf-8").write(text)
+stand_path = os.path.join(OUT, "stand.json")
+prev = json.load(open(stand_path, encoding="utf-8")) if os.path.exists(stand_path) else {}
+stamp = NOW.strftime("%d.%m.%Y, %H:%M Uhr")
+json.dump({"updated": stamp if changed or not prev.get("updated") else prev["updated"], "checked": stamp},
+          open(stand_path, "w", encoding="utf-8"))
+print(stamp, "-", "neue Daten" if changed else "keine Aenderung", "-", len(table), "Teams,",
+      sum(g["played"] for g in games), "/", len(games), "Spiele gespielt,", len(spieler), "Spieler,",
+      "Vereine geprueft" if scan else "Vereinsdaten aus Zwischenspeicher")

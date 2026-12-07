@@ -73,7 +73,8 @@
   .btn:disabled { opacity: .7; cursor: progress; transform: none; }
   .upd { margin: 0; display: grid; gap: 3px; font-size: 12.5px; line-height: 1.4; }
   .upd div { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 8px; }
-  .upd dt { color: var(--hero-muted); } .upd dd { margin: 0; }
+  .upd dt { color: var(--hero-muted); } .upd dd { margin: 0; } .upd .age { color: var(--hero-muted); }
+  .toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20; background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 99px; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
   .last { min-width: 0; background: var(--hero-card); border: 1px solid var(--hero-card-line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .last-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--hero-muted); }
   .res-chip { font-weight: 700; letter-spacing: .06em; padding: 2px 10px; border-radius: 99px; color: #fff; }
@@ -294,9 +295,10 @@
       <div class="refresh">
         <button type="button" class="btn" id="refresh">↻ Aktualisieren</button>
         <dl class="upd" aria-label="Aktualisierung">
-          <div><dt>Datenstand</dt><dd><span id="stand">–</span> <span class="hm" id="age"></span></dd></div>
-          <div><dt>Modus</dt><dd>automatisch, Sa + So alle 2 Std. (13–23 Uhr) und Mo 11 Uhr</dd></div>
-          <div><dt>Nächster Lauf</dt><dd id="nextRun">–</dd></div>
+          <div><dt>Letzte Prüfung</dt><dd><span id="checked">–</span> <span class="age" id="checkedAge"></span></dd></div>
+          <div><dt>Letzte Änderung</dt><dd><span id="stand">–</span> <span class="age" id="age"></span></dd></div>
+          <div><dt>Modus</dt><dd>automatisch: nuLiga wird stündlich geprüft, diese Seite lädt neue Daten von selbst nach</dd></div>
+          <div><dt>Nächste Prüfung</dt><dd id="nextRun">–</dd></div>
         </dl>
       </div>
     </div>
@@ -360,7 +362,7 @@
           <summary>So entsteht diese Seite</summary>
           <ol>
             <li><b>Daten:</b> Tabelle und Spielplan von nuLiga (HVNB). Alle Spielerwerte werden aus den offiziellen Spielberichten (PDF) aller Ligaspiele ausgezählt; „Spiele“ zählt jeden Spielberichtsbogen, auf dem ein Spieler stand.</li>
-            <li><b>Aktualisierung:</b> automatisch am Wochenende alle zwei Stunden und montags. „Aktualisieren“ lädt den neuesten veröffentlichten Stand.</li>
+            <li><b>Aktualisierung:</b> nuLiga wird stündlich automatisch geprüft. Eine geöffnete Seite holt neue Daten alle 5 Minuten und beim Zurückkehren in den Tab von selbst; „Aktualisieren“ lädt sofort.</li>
             <li><b>Prognose:</b> Poisson-Modell nach Maher (Angriffs- und Abwehrstärke je Team, bereinigt um die Gegnerstärke, mit Heimvorteil) und Elo-Rating als Zweitmeinung. Bei wenigen Spielen werden die Stärken zum Ligaschnitt gedämpft.</li>
             <li><b>Datenschutz:</b> Spielernamen sind gekürzt, die Seite ist für Suchmaschinen gesperrt. Privates Projekt, kein offizielles Angebot des HVNB. Quelle: <a href="https://hvnb-handball.liga.nu/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/groupPage?championship=HVNB+26%2F27&amp;group=489124" rel="noopener">nuLiga</a>.</li>
           </ol>
@@ -804,19 +806,39 @@
 
   // ================= Laden, Aktualisieren, Navigation =================
   function renderAll() { renderHero(); renderTeam(); renderOpp(); renderLiga(); }
-  function setStand(txt) {
-    $('stand').textContent = txt;
-    const m = /(\d\d)\.(\d\d)\.(\d{4}), (\d\d):(\d\d)/.exec(txt); if (!m) return;
+  // ---- Datenstand: "checked" = letzte Prüfung bei nuLiga, "updated" = letzte Änderung der Daten
+  const ago = (txt) => {
+    const m = /(\d\d)\.(\d\d)\.(\d{4}), (\d\d):(\d\d)/.exec(txt || ''); if (!m) return '';
     const min = Math.round((Date.now() - new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5])) / 6e4);
-    $('age').textContent = min < 60 ? `(vor ${Math.max(min, 1)} Min.)` : min < 1440 ? `(vor ${Math.round(min / 60)} Std.)` : `(vor ${Math.round(min / 1440)} ${Math.round(min / 1440) === 1 ? 'Tag' : 'Tagen'})`;
+    return min < 60 ? `(vor ${Math.max(min, 1)} Min.)` : min < 1440 ? `(vor ${Math.round(min / 60)} Std.)` : `(vor ${Math.round(min / 1440)} ${Math.round(min / 1440) === 1 ? 'Tag' : 'Tagen'})`;
+  };
+  function setStand(st) {
+    S.stand = st;
+    $('checked').textContent = st.checked || st.updated; $('checkedAge').textContent = ago(st.checked || st.updated);
+    $('stand').textContent = st.updated; $('age').textContent = ago(st.updated);
   }
+  const getJSON = (f) => fetch('data/' + f + '.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
   async function load() {
-    const q = '?t=' + Date.now(), get = (f) => fetch('data/' + f + '.json' + q, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
-    const [tabelle, spiele, spieler, stand] = await Promise.all([get('tabelle'), get('spiele'), get('spieler'), get('stand')]);
+    const [tabelle, spiele, spieler, stand] = await Promise.all([getJSON('tabelle'), getJSON('spiele'), getJSON('spieler'), getJSON('stand')]);
     S.d = { tabelle, spiele, spieler }; S.x = derive(S.d);
     if (!S.x.teams.includes(S.team)) S.team = S.x.teams[0];
-    setStand(stand.updated); renderAll();
+    setStand(stand); renderAll();
   }
+  function toast(text) {
+    const t = el('div', 'toast', text); t.setAttribute('role', 'status'); document.body.append(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+  // Automatisch: alle 5 Minuten und beim Zurückkehren auf die Seite prüfen, ob es neue Daten gibt
+  async function autoCheck() {
+    if (document.hidden || !S.stand) return;
+    try {
+      const st = await getJSON('stand');
+      if (st.updated !== S.stand.updated) { await load(); toast('Neue Ergebnisse geladen'); }
+      else setStand(st);
+    } catch (e) { /* offline: beim nächsten Mal erneut */ }
+  }
+  setInterval(autoCheck, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) autoCheck(); });
   $('refresh').onclick = async () => {
     const b = $('refresh'), lab = b.textContent; b.disabled = true; b.textContent = 'Wird geladen …';
     try { await load(); b.textContent = 'Aktualisiert ✓'; } catch (e) { b.textContent = 'Laden fehlgeschlagen'; }
@@ -824,15 +846,12 @@
   };
   load().catch(() => { $('lead').textContent = 'Die Daten konnten nicht geladen werden. Bitte später erneut versuchen.'; });
 
-  // nächster geplanter Lauf (Zeitplan in .github/workflows/update.yml, UTC)
-  (() => {
-    const now = new Date(); let next = null;
-    for (let dd = 0; dd < 8 && !next; dd++) {
-      const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + dd)), wd = day.getUTCDay();
-      for (const h of (wd === 6 || wd === 0) ? [12, 14, 16, 18, 20, 22] : wd === 1 ? [10] : []) { const t = new Date(day.getTime() + h * 36e5 + 17 * 6e4); if (t > now) { next = t; break; } }
-    }
-    if (next) $('nextRun').textContent = 'ca. ' + new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(next).replace(',', '') + ' Uhr (GitHub startet teils mit Verspätung)';
-  })();
+  // nächste geplante Prüfung: stündlich zur Minute 23 (Zeitplan in .github/workflows/update.yml)
+  const showNext = () => {
+    const now = new Date(), next = new Date(now); next.setUTCMinutes(23, 0, 0); if (next <= now) next.setUTCHours(next.getUTCHours() + 1);
+    $('nextRun').textContent = 'ca. ' + new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(next) + ' Uhr (GitHub startet teils mit Verspätung)';
+  };
+  showNext(); setInterval(showNext, 60 * 1000);
 
   let rw = window.innerWidth, rt;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (window.innerWidth !== rw && S.d) { rw = window.innerWidth; drawResults(); drawRank(); drawLiga(); } }, 150); });

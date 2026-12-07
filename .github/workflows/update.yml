@@ -2,8 +2,10 @@ name: Daten aktualisieren und Website veröffentlichen
 
 on:
   schedule:
-    - cron: "17 12-22/2 * * 6,0"   # Sa + So alle 2 Stunden von 13:17 bis 23:17 (Winterzeit)
-    - cron: "17 10 * * 1"   # Montag 10:17 UTC als Nachzügler für spät eingetragene Ergebnisse
+    # Stündlich, jeden Tag. GitHub startet geplante Läufe teils verspätet oder lässt einzelne aus;
+    # durch den dichten Takt kommt trotzdem regelmäßig ein Lauf durch. Minute 23 statt 0, weil
+    # zur vollen Stunde die meisten Läufe weltweit starten und es dann am ehesten zu Ausfällen kommt.
+    - cron: "23 * * * *"
   workflow_dispatch:         # manuell starten über den Tab "Actions"
   push:
     branches: [main]
@@ -20,9 +22,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        if: github.event_name != 'push'
         with:
           python-version: "3.12"
       - name: PDF-Bibliothek installieren
@@ -30,7 +34,7 @@ jobs:
         run: pip install pdfplumber==0.11.4
       - name: Zwischenspeicher der Spielberichte laden
         if: github.event_name != 'push'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: cache
           key: spielberichte-${{ github.run_id }}
@@ -38,13 +42,25 @@ jobs:
       - name: Daten von nuLiga holen
         if: github.event_name != 'push'
         run: python3 scraper.py
-      - name: Neue Daten speichern
+      - name: Zwischenspeicher sichern (nur wenn er sich geändert hat)
+        if: github.event_name != 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: cache
+          key: spielberichte-${{ hashFiles('cache/**') }}
+      - name: Neue Daten speichern (nur bei geänderten Ergebnissen oder Spielerwerten)
         if: github.event_name != 'push'
         run: |
-          git config user.name "statistik-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add site
-          git diff --cached --quiet || (git commit -m "Daten aktualisiert" && git pull --rebase && git push)
+          if git diff --quiet -- site/data/tabelle.json site/data/spiele.json site/data/spieler.json; then
+            echo "Keine neuen Daten – die Website wird nur mit neuer Prüfzeit veröffentlicht."
+          else
+            git config user.name "statistik-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add site/data
+            git commit -m "Daten aktualisiert"
+            git pull --rebase
+            git push
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
