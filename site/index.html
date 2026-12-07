@@ -417,12 +417,12 @@
     dates.forEach((dt) => { const l = weeks[weeks.length - 1]; if (l && (Date.parse(dt) - Date.parse(l[l.length - 1])) / 864e5 <= 3) l.push(dt); else weeks.push([dt]); });
     const history = [];
     weeks.forEach((w) => {
-      const cut = w[w.length - 1], st = {}; teams.forEach((t) => { st[t] = { team: t, pts: 0, gf: 0, ga: 0, sp: 0 }; });
+      const cut = w[w.length - 1], st = {}; teams.forEach((t) => { st[t] = { team: t, pts: 0, pm: 0, gf: 0, ga: 0, sp: 0 }; });
       P.filter((g) => g.date <= cut).forEach((g) => { const h = st[g.home], a = st[g.away]; if (!h || !a) return;
         h.gf += g.homeGoals; h.ga += g.awayGoals; a.gf += g.awayGoals; a.ga += g.homeGoals; h.sp++; a.sp++;
-        if (g.homeGoals > g.awayGoals) h.pts += 2; else if (g.homeGoals < g.awayGoals) a.pts += 2; else { h.pts++; a.pts++; } });
+        if (g.homeGoals > g.awayGoals) { h.pts += 2; a.pm += 2; } else if (g.homeGoals < g.awayGoals) { a.pts += 2; h.pm += 2; } else { h.pts++; a.pts++; h.pm++; a.pm++; } });
       Object.values(st).sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.team.localeCompare(y.team))
-        .forEach((s, i) => history.push({ date: cut, team: s.team, rank: i + 1, pts: s.pts, games: s.sp }));
+        .forEach((s, i) => history.push({ date: cut, team: s.team, rank: i + 1, pts: s.pts, pm: s.pm, games: s.sp }));
     });
 
     // Teamwerte aus Tabelle + Spielberichten
@@ -484,8 +484,9 @@
     const lead = $('lead'), first = d.tabelle[0], second = d.tabelle[1];
     lead.replaceChildren();
     const b = (t) => el('b', null, String(t));
-    if (first.team === S.team) lead.append(b(S.team), ` führt die Tabelle mit `, b(first.pts), ` Punkten an, ${first.pts - second.pts} ${first.pts - second.pts === 1 ? 'Punkt' : 'Punkte'} vor `, b(second.team), '.');
-    else lead.append(b(first.team), ' führt mit ', b(first.pts), ' Punkten. ', b(S.team), ' steht auf Platz ', b(st.rank), ' mit ', b(st.pts), ` Punkten (${first.pts - st.pts} hinter der Spitze).`);
+    const pk = (r) => `${r.pts}:${r.ptsMinus}`;
+    if (first.team === S.team) lead.append(b(S.team), ' führt die Tabelle mit ', b(pk(first)), ' Punkten an, vor ', b(second.team), ` (${pk(second)}).`);
+    else lead.append(b(first.team), ' führt mit ', b(pk(first)), ' Punkten. ', b(S.team), ' steht auf Platz ', b(st.rank), ' mit ', b(pk(st)), ` Punkten aus ${st.games} Spielen.`);
 
     // Letztes Spiel
     const box = $('last'), mine = x.results[S.team], r = mine[mine.length - 1];
@@ -511,7 +512,7 @@
     const ps = S.d.spieler.filter((p) => p.team === S.team), top = [...ps].sort((a, b) => b.goals - a.goals)[0];
     const lgRank = top ? 1 + S.d.spieler.filter((p) => p.goals > top.goals).length : null;
     const kp = [
-      ['Punkte', `${st.pts}`, `${st.w} S · ${st.d} U · ${st.l} N in ${st.games} Spielen`],
+      ['Punkte', `${st.pts}:${st.ptsMinus}`, `${st.w} S · ${st.d} U · ${st.l} N in ${st.games} Spielen`],
       ['Tore pro Spiel', n1(st.gfAvg), `${rankOf('gfAvg')}. bester Angriff`],
       ['Gegentore pro Spiel', n1(st.gaAvg), `${rankOf('gaAvg', true)}. beste Abwehr`],
       ['7-Meter-Quote', pc(st.sevenRate), `${st.sevenG} von ${st.sevenA} verwandelt`],
@@ -571,6 +572,7 @@
     const cmp = el('div', 'card');
     const head = el('div', 'vs'); head.append(el('span', 'tn a is-team', A), el('span', 'mid', 'vs.'), el('span', 'tn is-opp', B));
     const metrics = [['Tabellenplatz', sa.rank, sb.rank, (v) => v + '.', 'low', (v) => (x.teams.length + 1 - v) / x.teams.length],
+      ['Punkte', sa.pts - sa.ptsMinus, sb.pts - sb.ptsMinus, (v, c) => c === 'a' ? `${sa.pts}:${sa.ptsMinus}` : `${sb.pts}:${sb.ptsMinus}`, 'high', (v) => (v + 2 * Math.max(sa.games, sb.games)) / (4 * Math.max(sa.games, sb.games))],
       ['Punkte pro Spiel', sa.pts / sa.games, sb.pts / sb.games, n2, 'high'], ['Tore pro Spiel', sa.gfAvg, sb.gfAvg, n1, 'high'],
       ['Gegentore pro Spiel', sa.gaAvg, sb.gaAvg, n1, 'low'], ['Tordifferenz pro Spiel', sa.diff / sa.games, sb.diff / sb.games, (v) => (v > 0 ? '+' : '') + n1(v), 'high'],
       ['7-Meter-Quote', sa.sevenRate, sb.sevenRate, pc, 'high'], ['2 Min. pro Spiel', sa.suspAvg, sb.suspAvg, n1, 'low']];
@@ -579,7 +581,7 @@
       if (va == null || vb == null || isNaN(va) || isNaN(vb)) return;
       const aw = better === 'high' ? va > vb : va < vb, bw = better === 'high' ? vb > va : vb < va; if (aw) wa++; if (bw) wb++;
       const mx = Math.max(Math.abs(va), Math.abs(vb)) || 1;
-      const side = (v, c, win) => { const s = el('div', `side ${c}${win ? ' win' : ''}`), bar = el('span', 'bar'); bar.style.width = ((share ? share(v) : Math.abs(v) / mx) * 55) + '%'; s.append(bar, el('span', 'val', f(v))); return s; };
+      const side = (v, c, win) => { const s = el('div', `side ${c}${win ? ' win' : ''}`), bar = el('span', 'bar'); bar.style.width = ((share ? share(v) : Math.abs(v) / mx) * 55) + '%'; s.append(bar, el('span', 'val', f(v, c))); return s; };
       const r = el('div', 'mrow'); r.append(side(va, 'a', aw), el('span', 'lab', lab), side(vb, 'b', bw)); mw.append(r);
     });
     const fr = el('div', 'vs'); const fa = el('span', 'a'); fa.append(formDots(x.results[A].slice(-5))); const fb = el('span'); fb.append(formDots(x.results[B].slice(-5)));
@@ -767,7 +769,7 @@
         const [px] = d3.pointer(ev.touches ? ev.touches[0] : ev, svg.node()), t = dts.reduce((a, b) => Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a);
         const at = data.filter((r) => +r.dt === t), me = at.find((r) => r.team === S.team), op = oppT && at.find((r) => r.team === oppT);
         guide.attr('x1', x(t)).attr('x2', x(t)).attr('visibility', 'visible');
-        tip.show(ev, [`nach dem ${d3.utcFormat('%d.%m.%Y')(new Date(t))}`, `${short(S.team)}: Platz ${me.rank}, ${me.pts} Pkt.`, op ? `${short(oppT)}: Platz ${op.rank}, ${op.pts} Pkt.` : '']);
+        tip.show(ev, [`nach dem ${d3.utcFormat('%d.%m.%Y')(new Date(t))}`, `${short(S.team)}: Platz ${me.rank}, ${me.pts}:${me.pm} Punkte`, op ? `${short(oppT)}: Platz ${op.rank}, ${op.pts}:${op.pm} Punkte` : '']);
       }).on('mouseleave touchend', () => { tip.hide(); guide.attr('visibility', 'hidden'); });
   }
 
