@@ -12,7 +12,9 @@ CACHE = os.path.join(HERE, "cache")
 SEASON_START = "01.07.2026"
 
 _opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-_opener.addheaders = [("User-Agent", "Mozilla/5.0 (privates Statistik-Dashboard)")]
+# Ehrliche Kennung als Skript. nuLiga sperrt Abrufe, die sich als Browser ausgeben ("Mozilla/5.0 ..."),
+# und laesst klar erkennbare, nicht-kommerzielle Skripte durch. Nicht wieder auf eine Browser-Kennung aendern.
+_opener.addheaders = [("User-Agent", "mjb-statistik/1.0 (privates, nicht-kommerzielles Vereinsprojekt)"), ("Accept", "*/*")]
 
 def fetch(url, binary=False):
     for attempt in range(3):
